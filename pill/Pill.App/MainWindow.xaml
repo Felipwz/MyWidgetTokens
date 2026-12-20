@@ -33,7 +33,7 @@
                     <TextBlock Style="{StaticResource Number}" Text="{Binding FiveHourText}" Foreground="{Binding FiveHourBrush}"/>
                     <TextBlock Text=" · " Foreground="#666666"/>
                     <TextBlock Style="{StaticResource Number}" Text="{Binding WeeklyText}" Foreground="{Binding WeeklyBrush}"/>
-                    <TextBlock Text=" 🕒" FontFamily="Segoe UI Emoji" FontSize="11" VerticalAlignment="Center"
+                    <TextBlock Text=" 🕒" FontFamily="Segoe UI Emoji" FontSize="11" Foreground="#8A8A8A" VerticalAlignment="Center"
                                Visibility="{Binding ClockVisibility}"/>
                 </StackPanel>
             </StackPanel>
