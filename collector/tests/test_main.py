@@ -2,8 +2,11 @@ import contextlib
 import io
 import os
 import signal
+import subprocess
+import sys
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -287,12 +290,85 @@ class StdinEofTest(unittest.TestCase):
             return ProviderResult(five_hour=1, weekly=2)
 
         providers = [Provider("a", fetch, lambda: None, Schedule())]
-        fake_stdin = io.TextIOWrapper(io.BytesIO(b""))
-        with tempfile.TemporaryDirectory() as d, mock.patch("main.sys.stdin", fake_stdin):
+        read_fd, write_fd = os.pipe()
+        os.close(write_fd)  # nobody holds the write end: stdin is at EOF
+        with os.fdopen(read_fd, "r") as fake_stdin, \
+             tempfile.TemporaryDirectory() as d, mock.patch("main.sys.stdin", fake_stdin):
             rc, log = run_main_loop(d, providers, ["--exit-on-stdin-eof"])
         self.assertEqual(rc, 0)
         self.assertGreaterEqual(len(calls), 1)
         log.assert_any_call("collector stopped")
+
+
+# Runs the real main() with one fake provider, so no network and no real credentials are touched.
+STDIN_SCRIPT = """
+import sys
+sys.path.insert(0, sys.argv[1])
+import main
+from model import ProviderResult
+from schedule import Schedule
+main.build_providers = lambda: [main.Provider(
+    "fake", lambda: ProviderResult(five_hour=1, weekly=2), lambda: None, Schedule())]
+sys.exit(main.main(["--exit-on-stdin-eof"]))
+"""
+COLLECTOR_DIR = Path(__file__).resolve().parents[1]
+
+
+class StdinEofProcessTest(unittest.TestCase):
+    """Real interpreter, real stdin pipe. Guards against interpreter-shutdown aborts (SIGABRT)."""
+
+    def _start(self, d):
+        env = dict(os.environ, MWT_STATUS_PATH=str(Path(d) / "status.json"))
+        return subprocess.Popen([sys.executable, "-c", STDIN_SCRIPT, str(COLLECTOR_DIR)],
+                                stdin=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
+
+    def _wait_for_first_cycle(self, d, proc):
+        """Status file appears after the first cycle, i.e. after the signal handlers are installed."""
+        deadline = time.monotonic() + 20
+        while not (Path(d) / "status.json").exists():
+            if proc.poll() is not None or time.monotonic() > deadline:
+                proc.kill()
+                self.fail("collector never completed a cycle")
+            time.sleep(0.05)
+
+    def _finish(self, proc, what):
+        """Wait for exit (never hang), return stderr bytes. Always reaps the child."""
+        try:
+            proc.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            self.fail(f"collector did not stop on {what}")
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+        err = proc.stderr.read()
+        proc.stderr.close()
+        return err
+
+    def test_sigterm_with_stdin_open_exits_cleanly(self):
+        with tempfile.TemporaryDirectory() as d:
+            proc = self._start(d)
+            try:
+                self._wait_for_first_cycle(d, proc)
+                proc.send_signal(signal.SIGTERM)  # stdin still open: the pill is alive
+                err = self._finish(proc, "SIGTERM")
+            finally:
+                proc.stdin.close()
+        self.assertEqual(proc.returncode, 0, err.decode(errors="replace"))
+        self.assertNotIn(b"Fatal Python error", err)
+        self.assertIn(b"collector stopped", err)
+
+    def test_closing_stdin_exits_cleanly(self):
+        with tempfile.TemporaryDirectory() as d:
+            proc = self._start(d)
+            try:
+                self._wait_for_first_cycle(d, proc)
+                proc.stdin.close()  # the pill is gone: EOF on our stdin
+                err = self._finish(proc, "stdin EOF")
+            finally:
+                proc.stdin.close()
+        self.assertEqual(proc.returncode, 0, err.decode(errors="replace"))
+        self.assertNotIn(b"Fatal Python error", err)
 
 
 class LogGuardTest(unittest.TestCase):

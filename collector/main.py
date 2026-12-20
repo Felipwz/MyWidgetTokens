@@ -7,6 +7,7 @@ provider name, error code, duration and next interval; never log exception messa
 from __future__ import annotations
 
 import argparse
+import io
 import os
 import signal
 import sys
@@ -109,8 +110,13 @@ def main(argv: list[str] | None = None) -> int:
         for sig in watched:
             signal.signal(sig, lambda *_: stop.set())
     if args.exit_on_stdin_eof and not args.once:
-        stream = getattr(sys.stdin, "buffer", None)
-        if stream is None:  # no stdin at all: nobody is holding us alive
+        try:
+            # Raw fd 0, not sys.stdin.buffer: a daemon thread blocked in a BufferedReader holds its
+            # lock, and interpreter shutdown then aborts (SIGABRT). A raw read holds no such lock.
+            stream = io.FileIO(sys.stdin.fileno(), "rb", closefd=False)
+        except (AttributeError, ValueError, OSError, io.UnsupportedOperation):
+            stream = None  # no usable stdin at all: nobody is holding us alive
+        if stream is None:
             stop.set()
         else:
             threading.Thread(target=watch_stdin_eof, args=(stream, stop), daemon=True).start()
