@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Pill.Core;
@@ -26,6 +27,7 @@ public partial class MainWindow : Window
         _topmostTimer.Tick += (_, _) => NativeMethods.KeepOnTop(this);
         SourceInitialized += (_, _) => NativeMethods.HideFromAltTab(this);
         SizeChanged += (_, _) => Reposition();
+        MouseLeftButtonDown += OnDrag;
         Loaded += (_, _) =>
         {
             Refresh();
@@ -67,5 +69,17 @@ public partial class MainWindow : Window
                      SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight));
         Left = left;
         Top = top;
+    }
+
+    void OnDrag(object sender, MouseButtonEventArgs e)
+    {
+        if (_settings.Locked) return;
+        DragMove(); // blocks until the mouse button is released
+        _settings.Right = Left + ActualWidth;
+        _settings.Top = Top;
+        Reposition(); // pulls it back if it was dropped outside every monitor
+        _settings.Right = Left + ActualWidth;
+        _settings.Top = Top;
+        SettingsStore.TrySave(_paths.SettingsFile, _settings);
     }
 }
