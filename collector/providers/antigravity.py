@@ -92,8 +92,10 @@ def fetch(run: Runner = default_run, find: Callable[[], str | None] = find_agy) 
         _code, out, err = run([agy, "usage", "--output-format", "json"], env, TIMEOUT_S)
     except subprocess.TimeoutExpired:
         return ProviderResult.failure(ERR_TIMEOUT)
-    except FileNotFoundError:
+    except OSError:  # missing, not executable, or otherwise unlaunchable
         return ProviderResult.failure(ERR_CLI_MISSING)
+    except UnicodeDecodeError:  # agy wrote bytes that are not UTF-8
+        return ProviderResult.failure(ERR_SCHEMA)
 
     try:
         raw = json.loads(out)

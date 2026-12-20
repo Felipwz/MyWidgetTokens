@@ -1,6 +1,7 @@
 import unittest
 
-from model import ProviderResult, epoch_to_iso, http_error, pct, to_utc_iso
+from model import (ProviderResult, SchemaError, epoch_to_iso, http_error, pct,
+                   to_utc_iso)
 
 
 class PctTest(unittest.TestCase):
@@ -12,6 +13,11 @@ class PctTest(unittest.TestCase):
     def test_clamps_to_0_100(self):
         self.assertEqual(pct(-3), 0)
         self.assertEqual(pct(140), 100)
+
+    def test_non_finite_is_schema_error(self):
+        for bad in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(bad=bad), self.assertRaises(SchemaError):
+                pct(bad)
 
 
 class IsoTest(unittest.TestCase):

@@ -41,6 +41,13 @@ class ParseTest(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(SchemaError):
                 claude.parse(raw)
 
+    def test_non_finite_utilization_is_schema_error(self):
+        for bad in (float("nan"), float("inf")):
+            raw = copy.deepcopy(self.raw)
+            raw["five_hour"]["utilization"] = bad
+            with self.subTest(bad=bad), self.assertRaises(SchemaError):
+                claude.parse(raw)
+
     def test_null_reset_becomes_none(self):
         raw = copy.deepcopy(self.raw)
         raw["five_hour"]["resets_at"] = None

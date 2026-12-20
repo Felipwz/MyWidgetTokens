@@ -38,7 +38,9 @@ class ProviderResult:
 
 
 def pct(value: float) -> int:
-    """Round half up and clamp to 0..100."""
+    """Round half up and clamp to 0..100. NaN/inf is a schema violation, not a crash."""
+    if not math.isfinite(value):
+        raise SchemaError("non-finite percentage")
     return max(0, min(100, math.floor(value + 0.5)))
 
 

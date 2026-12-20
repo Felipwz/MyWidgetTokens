@@ -100,6 +100,20 @@ class FetchTest(unittest.TestCase):
         out = json.dumps({"status": "SUCCESS", "command": {}})
         self.assertEqual(self.fetch(out=out).error, "schema")
 
+    def test_undecodable_output_is_schema(self):
+        exc = UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")
+        self.assertEqual(self.fetch(exc=exc).error, "schema")
+
+    def test_unexecutable_cli_is_cli_missing(self):
+        self.assertEqual(self.fetch(exc=PermissionError(13, "Permission denied")).error, "cli_missing")
+
+    def test_nan_fraction_is_schema(self):
+        raw = load_fixture("agy_usage_ok.json")
+        for bucket in raw["command"]["data"]["groups"][0]["buckets"]:
+            if bucket["window"] == "weekly":
+                bucket["remaining_fraction"] = float("nan")
+        self.assertEqual(self.fetch(out=json.dumps(raw)).error, "schema")
+
 
 class FindAgyTest(unittest.TestCase):
     def test_falls_back_to_local_bin(self):
