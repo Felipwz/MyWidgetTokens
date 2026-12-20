@@ -1,7 +1,7 @@
 # MyWidgetTokens — Pílula de uso de limites (Claude + Antigravity)
 
 - **Data:** 2026-12-18
-- **Status:** design aprovado em conversa; aguardando revisão desta spec
+- **Status:** design aprovado em conversa; visual validado com mockup (`docs/design/pill-mockup.html`) em 2026-12-20
 - **Ambiente-alvo:** Windows 11 (usuário `lfsouza`) + WSL2 `Ubuntu-24.04` (usuário `felipwz`)
 
 ## 1. Objetivo
@@ -148,8 +148,10 @@ Em caso de erro, o provedor mantém os últimos valores bons e o `fetched_at` de
 - `WindowStyle=None`, `AllowsTransparency=True`, fundo escuro arredondado, opacidade padrão **0,85** (configurável).
 - `Topmost=True`, reafirmado a cada 2 s, porque o Windows às vezes põe a barra de tarefas por cima ao ser clicada.
 - Sem entrada na barra de tarefas (`ShowInTaskbar=False`).
-- Arrastável com o botão esquerdo; posição salva ao soltar.
-- Conteúdo: `[logo Claude] 22%·27%   [logo Antigravity] 0%·3%` (5h·semana).
+- Arrastável com o botão esquerdo; ao soltar, salva a **borda direita** e o topo (âncora à direita: ao mudar de largura, a pílula cresce para a esquerda e não sai da tela).
+- Conteúdo (layout **A — compacto**, entregue primeiro): `[logo Claude] 22%·27%   [logo Antigravity] 0%·3%` (5h·semana).
+- Layouts **B — com rótulos** (`5h 22% sem 27%`) e **C — com barrinhas** entram na Fase 5. Os três são `DataTemplate`s sobre o mesmo `ViewModel`; a lógica não muda por layout. Referência visual: `docs/design/pill-mockup.html`.
+- Números com largura fixa (tabular) para a pílula não mudar de largura com o valor.
 - Logos: ícones simples embutidos como recurso (SVG/PNG pequeno).
 - **Esconde automaticamente em tela cheia** (jogo, apresentação, vídeo), via `SHQueryUserNotificationState`.
 
@@ -162,13 +164,13 @@ Avaliados nesta ordem (o primeiro que casar vence):
 | 1 | Token expirado | `error` é `token_expired` ou `missing_credentials` | `--` cinza; tooltip: "abra o Claude Code" / "faça login com `agy`" |
 | 2 | Erro sem dado | outro `error` e nenhum valor anterior (`five_hour` e `weekly` nulos) | `!` cinza; tooltip com o código |
 | 3 | Desatualizado | `fetched_at` há 10 min ou mais, ou `status.json` ausente/ilegível, ou `error` com valores anteriores | últimos números em cinza + 🕒; tooltip com o código de erro, se houver |
-| 4 | Normal | demais casos | números coloridos: verde < 50%, amarelo 50–80%, vermelho > 80% (faixa pelo maior dos dois %) |
+| 4 | Normal | demais casos | **cada número com a própria cor**: verde < 50%, amarelo 50–80%, vermelho > 80% |
 
 Tooltip ao passar o mouse: para cada provedor, % de 5h e semanal, horário de reset no fuso local ("reinicia às 13:20", "reinicia seg 07:00"), linhas `extra` e "atualizado há X min".
 
 ### 5.4 Ícone de bandeja
 
-Menu: **Atualizar agora** (cria `refresh.request`), **Opacidade** (60/70/85/100%), **Fixar posição** (desliga o arraste), **Sair** (encerra pílula e coletor).
+Menu: **Atualizar agora** (cria `refresh.request`), **Opacidade** (60/70/85/100%), **Fixar posição** (desliga o arraste), **Layout › A / B / C** (Fase 5), **Sair** (encerra pílula e coletor).
 
 ### 5.5 Inicialização do coletor
 
@@ -186,7 +188,7 @@ wsl.exe -d Ubuntu-24.04 --exec python3 /home/felipwz/ProjetosPessoais/MyWidgetTo
 
 ### 5.6 Configuração
 
-`%LOCALAPPDATA%\MyWidgetTokens\pill.json`: posição (x, y), opacidade, posição fixa, faixas de cor (50/80), distro e caminho do coletor. Criado com padrões se não existir. Sem tela de configuração (fora de escopo).
+`%LOCALAPPDATA%\MyWidgetTokens\pill.json`: posição (borda direita, topo), opacidade (padrão 0,85), layout (`A`/`B`/`C`, padrão `A`), posição fixa, faixas de cor (50/80), distro e caminho do coletor. Criado com padrões se não existir. Sem tela de configuração (fora de escopo).
 
 ## 6. Estrutura do repositório
 
@@ -223,7 +225,8 @@ docs/superpowers/specs/
 - Escrita atômica: arquivo final sempre é JSON válido.
 
 **Pílula** (`dotnet test` no WSL, só `Pill.Core`):
-- Faixas de cor (49/50/80/81).
+- Faixas de cor por número (49/50/80/81).
+- Âncora à direita: dada borda direita salva e nova largura, calcula `Left` corretamente e mantém a pílula dentro da área de trabalho.
 - Regra de desatualizado (9:59 vs 10:00).
 - JSON ausente, truncado ou com `schema_version` desconhecida → estado desatualizado, sem exceção.
 - Formatação de reset no fuso local e "atualizado há X min".
@@ -239,11 +242,12 @@ docs/superpowers/specs/
 
 ## 9. Fases
 
+0. **Validação visual (concluída):** mockup HTML com layouts, estados, tooltip e menu; decisões: layout A primeiro, cor por número, opacidade 85%.
 1. **Coletor Claude:** confirmar cabeçalhos e campos com chamada real, salvar fixture, `parse` + testes, escrita do `status.json`.
 2. **Coletor Antigravity:** `agy usage` + fixture + testes.
 3. **Pílula mínima:** `Pill.Core` com testes, janela transparente lendo o JSON, cores e estados.
 4. **Integração:** pílula inicia o coletor, bandeja, "Atualizar agora", posição salva.
-5. **Acabamento:** tooltip completo, esconder em tela cheia, auto-início no Windows.
+5. **Acabamento:** tooltip completo, esconder em tela cheia, auto-início no Windows, layouts B e C + item de menu Layout.
 
 ## 10. Fora de escopo (YAGNI)
 

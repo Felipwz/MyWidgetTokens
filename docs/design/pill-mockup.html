@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>MyWidgetTokens — mockup da pílula</title>
+<style>
+  :root {
+    --pill-bg: 32, 32, 32;          /* RGB do fundo da pílula */
+    --pill-opacity: .85;
+    --green: #4ade80; --yellow: #facc15; --red: #f87171; --gray: #8a8a8a;
+    --text: #f3f3f3; --muted: #a3a3a3;
+    font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #111; color: var(--text); }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  h2 { font-size: 14px; margin: 28px 0 10px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 24px; }
+  .hint { color: var(--muted); font-size: 13px; margin: 0 0 16px; }
+
+  /* ---------- controles ---------- */
+  .controls { display: flex; gap: 24px; flex-wrap: wrap; align-items: center; background: #1b1b1b; padding: 12px 16px; border-radius: 8px; font-size: 13px; }
+  .controls label { display: flex; gap: 8px; align-items: center; }
+  .controls select, .controls input { accent-color: #60a5fa; }
+
+  /* ---------- área de trabalho simulada ---------- */
+  .desktop { position: relative; height: 340px; border-radius: 10px; overflow: hidden; margin-top: 16px; }
+  .desktop.wall-dark  { background: radial-gradient(circle at 30% 20%, #1e3a8a, #0b1020 70%); }
+  .desktop.wall-light { background: radial-gradient(circle at 70% 30%, #e0f2fe, #93c5fd 70%); }
+  .desktop.wall-code  { background: #1e1e1e; }
+  .desktop.wall-code::before {
+    content: "def fetch() -> ProviderResult:\A    token = read_access_token()\A    resp = http_get(USAGE_URL, token)\A    return parse(resp)\A\Aclass StatusWriter:\A    def write(self, data):\A        tmp = self.path.with_suffix('.tmp')\A        tmp.write_text(json.dumps(data))\A        os.replace(tmp, self.path)";
+    white-space: pre; position: absolute; inset: 16px; font: 13px/1.6 Consolas, monospace; color: #9cdcfe;
+  }
+  .desktop.wall-doc { background: #ffffff; }
+  .desktop.wall-doc::before {
+    content: "Relatório mensal — lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer posuere erat a ante venenatis dapibus posuere velit aliquet. Donec ullamcorper nulla non metus auctor fringilla. Cras mattis consectetur purus sit amet fermentum. Nullam quis risus eget urna mollis ornare vel eu leo.";
+    position: absolute; inset: 24px 24px 80px; font-size: 15px; line-height: 1.7; color: #222;
+  }
+  .taskbar { position: absolute; left: 0; right: 0; bottom: 0; height: 48px; background: rgba(28,28,28,.92); display: flex; align-items: center; justify-content: flex-end; padding: 0 12px; gap: 14px; font-size: 12px; color: #ddd; }
+  .taskbar .center { position: absolute; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; }
+  .taskbar .center span { width: 34px; height: 34px; border-radius: 6px; background: rgba(255,255,255,.08); display: inline-block; }
+  .taskbar .clock { text-align: right; line-height: 1.25; }
+
+  /* ---------- pílula ---------- */
+  .pill {
+    display: inline-flex; align-items: center; gap: 14px;
+    padding: 6px 12px; border-radius: 999px;
+    background: rgba(var(--pill-bg), var(--pill-opacity));
+    border: 1px solid rgba(255,255,255,.08);
+    box-shadow: 0 4px 14px rgba(0,0,0,.35);
+    font-size: 13px; font-variant-numeric: tabular-nums; color: var(--text);
+    user-select: none; white-space: nowrap;
+  }
+  .desktop .pill { position: absolute; right: 150px; bottom: 56px; cursor: grab; }
+  .prov { display: inline-flex; align-items: center; gap: 6px; }
+  .logo { width: 16px; height: 16px; flex: none; }
+  .sep { color: #666; }
+  .v { font-weight: 600; }
+  .g { color: var(--green); } .y { color: var(--yellow); } .r { color: var(--red); } .x { color: var(--gray); }
+  .lbl { color: var(--muted); font-size: 11px; }
+  .clockicon { font-size: 11px; margin-left: 2px; }
+  .bar { width: 26px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.15); overflow: hidden; display: inline-block; vertical-align: middle; }
+  .bar i { display: block; height: 100%; }
+
+  /* ---------- galeria ---------- */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+  .card { background: #2b3a55; border-radius: 8px; padding: 14px; }
+  .card.light { background: #cfe3f7; }
+  .card .cap { font-size: 12px; color: #cbd5e1; margin-bottom: 10px; }
+  .card.light .cap { color: #334155; }
+  .variants .card { background: #1f2937; }
+
+  /* ---------- tooltip ---------- */
+  .tooltip { width: 300px; background: rgba(32,32,32,.97); border: 1px solid rgba(255,255,255,.1); border-radius: 8px; padding: 12px 14px; font-size: 12.5px; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+  .tooltip .hd { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; margin-bottom: 6px; }
+  .tooltip .row { display: grid; grid-template-columns: 70px 40px 1fr; gap: 8px; padding: 2px 0; }
+  .tooltip .row span:last-child { color: var(--muted); }
+  .tooltip hr { border: 0; border-top: 1px solid rgba(255,255,255,.08); margin: 10px 0; }
+  .tooltip .foot { color: var(--muted); font-size: 11.5px; }
+  .tooltip .warn { color: var(--yellow); font-size: 12px; margin-top: 2px; }
+  .menu { width: 200px; background: #2b2b2b; border: 1px solid rgba(255,255,255,.1); border-radius: 8px; padding: 4px; font-size: 13px; }
+  .menu div { padding: 7px 10px; border-radius: 4px; }
+  .menu div:hover { background: rgba(255,255,255,.07); }
+  .menu .sepl { height: 1px; padding: 0; margin: 4px 0; background: rgba(255,255,255,.08); }
+  .row2 { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+  .note { font-size: 12px; color: var(--muted); max-width: 520px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>MyWidgetTokens — mockup da pílula</h1>
+  <p class="hint">Arquivo descartável só para validar o visual. Formato dos números: <b>5h · semana</b>. Cada número colorido pela própria faixa: verde &lt; 50%, amarelo 50–80%, vermelho &gt; 80%.</p>
+
+  <div class="controls">
+    <label>Opacidade <input id="op" type="range" min="60" max="100" value="85"> <span id="opv">85%</span></label>
+    <label>Fundo
+      <select id="wall">
+        <option value="wall-dark">Papel de parede escuro</option>
+        <option value="wall-light">Papel de parede claro</option>
+        <option value="wall-code">Por cima de editor de código</option>
+        <option value="wall-doc">Por cima de documento branco</option>
+      </select>
+    </label>
+    <label>Variante
+      <select id="variant">
+        <option value="A">A — compacta</option>
+        <option value="B">B — com rótulos</option>
+        <option value="C">C — com barrinhas</option>
+      </select>
+    </label>
+  </div>
+
+  <h2>1. Na tela (arraste a pílula)</h2>
+  <div id="desk" class="desktop wall-dark">
+    <div id="live"></div>
+    <div class="taskbar">
+      <div class="center"><span></span><span></span><span></span><span></span><span></span></div>
+      <span>^</span><span>📶</span><span>🔊</span><span>100%</span>
+      <div class="clock">09:53<br>20/12/2026</div>
+    </div>
+  </div>
+
+  <h2>2. Variantes de layout (mesmos dados)</h2>
+  <div class="grid variants" id="variants"></div>
+
+  <h2>3. Estados (variante escolhida acima)</h2>
+  <div class="grid" id="states"></div>
+
+  <h2>4. Tooltip (mouse em cima) e menu da bandeja</h2>
+  <div class="row2">
+    <div class="tooltip">
+      <div class="hd"><span class="logo-claude"></span>Claude · Team</div>
+      <div class="row"><span>5 horas</span><span class="v g">22%</span><span>reinicia hoje 13:20</span></div>
+      <div class="row"><span>Semana</span><span class="v g">27%</span><span>reinicia seg 07:00</span></div>
+      <hr>
+      <div class="hd"><span class="logo-ag"></span>Antigravity</div>
+      <div class="row"><span>Gemini 5h</span><span class="v g">0%</span><span>reinicia hoje 20:56</span></div>
+      <div class="row"><span>Gemini sem.</span><span class="v g">3%</span><span>reinicia ter 19:48</span></div>
+      <div class="row"><span>Claude/GPT 5h</span><span class="v g">0%</span><span>—</span></div>
+      <div class="row"><span>Claude/GPT sem.</span><span class="v g">0%</span><span>—</span></div>
+      <hr>
+      <div class="foot">Atualizado há 1 min</div>
+    </div>
+
+    <div class="tooltip">
+      <div class="hd"><span class="logo-claude"></span>Claude · Team</div>
+      <div class="row"><span>5 horas</span><span class="v x">64%</span><span>reinicia hoje 13:20</span></div>
+      <div class="row"><span>Semana</span><span class="v x">41%</span><span>reinicia seg 07:00</span></div>
+      <div class="warn">⚠ Sem atualizar há 23 min (limite de consultas — tentando de novo em 12 min)</div>
+      <hr>
+      <div class="hd"><span class="logo-ag"></span>Antigravity</div>
+      <div class="warn">⚠ Faça login com <code>agy</code> para ver o uso</div>
+    </div>
+
+    <div class="menu">
+      <div>Atualizar agora</div>
+      <div>Opacidade ›</div>
+      <div>Fixar posição</div>
+      <div class="sepl"></div>
+      <div>Sair</div>
+    </div>
+  </div>
+  <p class="note" style="margin-top:14px">Esquerda: tooltip normal. Meio: tooltip com problemas (dado velho por limite de consultas; Antigravity sem login). Direita: menu do clique direito no ícone da bandeja.</p>
+</div>
+
+<template id="tpl-claude"><svg class="logo" viewBox="0 0 24 24"><g stroke="#d97757" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="2.5" x2="12" y2="21.5"/><line x1="2.5" y1="12" x2="21.5" y2="12"/><line x1="5.3" y1="5.3" x2="18.7" y2="18.7"/><line x1="18.7" y1="5.3" x2="5.3" y2="18.7"/></g></svg></template>
+<template id="tpl-ag"><svg class="logo" viewBox="0 0 24 24"><defs><linearGradient id="agg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#4285f4"/><stop offset=".5" stop-color="#a142f4"/><stop offset="1" stop-color="#f4b400"/></linearGradient></defs><path d="M3 21 L12 3 L21 21" fill="none" stroke="url(#agg)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></template>
+
+<script>
+const logo = id => document.getElementById(id).innerHTML;
+const band = v => v == null ? 'x' : v > 80 ? 'r' : v >= 50 ? 'y' : 'g';
+const barColor = { g: 'var(--green)', y: 'var(--yellow)', r: 'var(--red)', x: 'var(--gray)' };
+
+// p = { h, w, state }  state: ok | stale | expired | error
+function prov(lg, p, variant) {
+  const s = p.state;
+  if (s === 'expired') return `<span class="prov">${logo(lg)}<span class="v x">--</span></span>`;
+  if (s === 'error')   return `<span class="prov">${logo(lg)}<span class="v x">!</span></span>`;
+  const c = v => s === 'stale' ? 'x' : band(v);
+  const clock = s === 'stale' ? '<span class="clockicon">🕒</span>' : '';
+  if (variant === 'B')
+    return `<span class="prov">${logo(lg)}<span class="lbl">5h</span><span class="v ${c(p.h)}">${p.h}%</span><span class="lbl">sem</span><span class="v ${c(p.w)}">${p.w}%</span>${clock}</span>`;
+  if (variant === 'C') {
+    const b = v => `<span class="bar"><i style="width:${v}%;background:${barColor[c(v)]}"></i></span>`;
+    return `<span class="prov">${logo(lg)}<span class="v ${c(p.h)}">${p.h}%</span>${b(p.h)}<span class="v ${c(p.w)}">${p.w}%</span>${b(p.w)}${clock}</span>`;
+  }
+  return `<span class="prov">${logo(lg)}<span class="v ${c(p.h)}">${p.h}%</span><span class="sep">·</span><span class="v ${c(p.w)}">${p.w}%</span>${clock}</span>`;
+}
+const pill = (cl, ag, v) => `<div class="pill">${prov('tpl-claude', cl, v)}${prov('tpl-ag', ag, v)}</div>`;
+
+const base = [{ h: 22, w: 27, state: 'ok' }, { h: 0, w: 3, state: 'ok' }];
+const states = [
+  ['Normal — tudo tranquilo', { h: 22, w: 27, state: 'ok' }, { h: 0, w: 3, state: 'ok' }],
+  ['Atenção — 5h do Claude em 64%', { h: 64, w: 41, state: 'ok' }, { h: 12, w: 30, state: 'ok' }],
+  ['Crítico — Claude quase travando', { h: 93, w: 78, state: 'ok' }, { h: 55, w: 20, state: 'ok' }],
+  ['Desatualizado — último dado conhecido em cinza', { h: 64, w: 41, state: 'stale' }, { h: 12, w: 30, state: 'ok' }],
+  ['Token expirado — abra o Claude Code', { state: 'expired' }, { h: 0, w: 3, state: 'ok' }],
+  ['Erro sem dado (ex.: endpoint mudou)', { h: 22, w: 27, state: 'ok' }, { state: 'error' }],
+  ['Tudo fora (WSL desligado há tempo)', { h: 22, w: 27, state: 'stale' }, { h: 0, w: 3, state: 'stale' }],
+  ['Fundo claro — legibilidade', { h: 64, w: 27, state: 'ok' }, { h: 0, w: 85, state: 'ok' }, 'light'],
+];
+
+function render() {
+  const v = document.getElementById('variant').value;
+  document.getElementById('live').innerHTML = pill(base[0], base[1], v);
+  makeDraggable(document.querySelector('#live .pill'));
+  document.getElementById('variants').innerHTML = ['A', 'B', 'C'].map(x =>
+    `<div class="card"><div class="cap">Variante ${x}${x === v ? ' (selecionada)' : ''}</div>${pill(base[0], base[1], x)}</div>`).join('');
+  document.getElementById('states').innerHTML = states.map(([cap, cl, ag, cls]) =>
+    `<div class="card ${cls || ''}"><div class="cap">${cap}</div>${pill(cl, ag, v)}</div>`).join('');
+  document.querySelectorAll('.logo-claude').forEach(e => e.innerHTML = logo('tpl-claude'));
+  document.querySelectorAll('.logo-ag').forEach(e => e.innerHTML = logo('tpl-ag'));
+}
+
+function makeDraggable(el) {
+  let sx, sy, ox, oy;
+  el.onpointerdown = e => {
+    const desk = document.getElementById('desk').getBoundingClientRect(), r = el.getBoundingClientRect();
+    sx = e.clientX; sy = e.clientY; ox = r.left - desk.left; oy = r.top - desk.top;
+    el.style.right = el.style.bottom = 'auto'; el.style.left = ox + 'px'; el.style.top = oy + 'px';
+    el.setPointerCapture(e.pointerId); el.style.cursor = 'grabbing';
+  };
+  el.onpointermove = e => { if (sx == null) return; el.style.left = ox + e.clientX - sx + 'px'; el.style.top = oy + e.clientY - sy + 'px'; };
+  el.onpointerup = () => { sx = null; el.style.cursor = 'grab'; };
+}
+
+document.getElementById('op').oninput = e => {
+  document.documentElement.style.setProperty('--pill-opacity', e.target.value / 100);
+  document.getElementById('opv').textContent = e.target.value + '%';
+};
+document.getElementById('wall').onchange = e => document.getElementById('desk').className = 'desktop ' + e.target.value;
+document.getElementById('variant').onchange = render;
+render();
+</script>
+</body>
+</html>
