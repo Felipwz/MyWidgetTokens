@@ -73,25 +73,25 @@ def fetch() -> ProviderResult: ...
 | `five_hour_resets_at` | `str \| None` | ISO-8601 UTC |
 | `weekly_resets_at` | `str \| None` | ISO-8601 UTC |
 | `extra` | `list[dict]` | linhas adicionais para o tooltip (ex.: grupo Claude/GPT do Antigravity) |
-| `error` | `str \| None` | `null`, `token_expired`, `missing_credentials`, `rate_limited`, `http_<código>`, `timeout`, `schema`, `cli_missing` |
+| `error` | `str \| None` | `null`, `token_expired`, `missing_credentials`, `rate_limited`, `http_<código>`, `timeout`, `network`, `schema`, `cli_missing`, `internal` (exceção inesperada; mensagem nunca logada) |
 
 A conversão "resposta bruta → `ProviderResult`" fica em função pura `parse(raw) -> ProviderResult`, separada da E/S, para ser testada com fixtures.
 
 ### 4.2 Provedor Claude
 
 - **Requisição:** `GET https://api.anthropic.com/api/oauth/usage`, `Authorization: Bearer <accessToken>`, timeout 10 s, `User-Agent: MyWidgetTokens/0.1` (honesto; não imita o Claude Code).
-- **Cabeçalhos extras** (ex.: `anthropic-beta`) e **nomes exatos dos campos** da resposta são confirmados na Fase 1 com uma chamada real; a resposta real, com identificadores removidos, vira fixture. Esperado, conforme código do Orca: objetos `five_hour` e `seven_day`, cada um com percentual de utilização e horário de reset.
+- **Confirmado em 2026-12-20** (chamada real): responde 200 com o `User-Agent` honesto e sem cabeçalho `anthropic-beta`. Campos usados: `five_hour.utilization` / `seven_day.utilization` (float 0–100) e `*.resets_at` (ISO-8601 com offset). Demais campos ignorados.
 - **Leitura do token:** abre o arquivo, extrai só `claudeAiOauth.accessToken` e `claudeAiOauth.expiresAt`. Se `expiresAt` já passou, não chama a API: devolve `token_expired`.
 - **Erros:**
   - `401` → `token_expired`; não tenta de novo até o `mtime` do arquivo de credenciais mudar.
   - `429` → `rate_limited`; backoff exponencial 3 → 6 → 12 → 24 → 30 min (teto); volta a 3 min no primeiro sucesso.
-  - `5xx`, timeout, erro de rede → `http_<código>` / `timeout`; tenta no próximo ciclo normal.
+  - `5xx`, timeout, erro de rede → `http_<código>` / `timeout` / `network`; tenta no próximo ciclo normal.
   - JSON sem os campos esperados → `schema`.
 
 ### 4.3 Provedor Antigravity
 
-- **Comando:** `agy usage --output-format json` (verificado com `agy` 1.5.31), timeout 30 s, ambiente com `AGY_CLI_DISABLE_AUTO_UPDATE=true`.
-- **Formato** (verificado): `command.data.groups[]`, cada grupo com `name` e `buckets[]`; cada bucket com `window` (`"5h"` | `"weekly"`), `remaining_fraction` (0–1) e `reset_time` (ISO-8601, pode ser vazio).
+- **Comando:** `agy usage --output-format json` (verificado com `agy` 1.5.31), timeout 30 s, ambiente com `AGY_CLI_DISABLE_AUTO_UPDATE=true`. Como `wsl.exe --exec` não carrega o perfil do shell, procurar `agy` no `PATH` e, em seguida, em `~/.local/bin/agy`.
+- **Formato** (verificado): `command.data.groups[]`, cada grupo com `name` e `buckets[]`; cada bucket com `window` (`"5h"` | `"weekly"`), `remaining_fraction` (0–1) e `reset_time` (ISO-8601; **ausente** quando a janela não foi usada).
 - **Mapeamento:** uso % = `round((1 - remaining_fraction) * 100)`.
   - Grupo cujo `name` começa com `Gemini` → `five_hour` / `weekly` (vai para a pílula).
   - Demais grupos (hoje `Claude and GPT models`) → `extra` (vai para o tooltip).
