@@ -48,20 +48,23 @@ def run_cycle(providers: list[Provider], status: dict | None, now: float, force:
               log: Callable[[str], None] = log) -> tuple[dict | None, bool]:
     changed = False
     for provider in providers:
-        fingerprint = provider.fingerprint()
-        if not provider.schedule.is_due(now, fingerprint, force):
-            continue
-        started = time.monotonic()
         try:
-            result = provider.fetch()
-        except Exception as exc:  # message deliberately not logged: it may carry request data
+            fingerprint = provider.fingerprint()
+            if not provider.schedule.is_due(now, fingerprint, force):
+                continue
+            started = time.monotonic()
+            try:
+                result = provider.fetch()
+            except Exception as exc:  # message deliberately not logged: it may carry request data
+                log(f"{provider.name} unexpected {type(exc).__name__}")
+                result = ProviderResult.failure(ERR_INTERNAL)
+            provider.schedule.record(result.error, now, fingerprint)
+            status = merge(status, provider.name, result, epoch_to_iso(now))
+            log(f"{provider.name} error={result.error or '-'} "
+                f"took={time.monotonic() - started:.1f}s next_in={provider.schedule.interval()}s")
+            changed = True
+        except Exception as exc:  # providers are independent: one failure must not stop the others
             log(f"{provider.name} unexpected {type(exc).__name__}")
-            result = ProviderResult.failure(ERR_INTERNAL)
-        provider.schedule.record(result.error, now, fingerprint)
-        status = merge(status, provider.name, result, epoch_to_iso(now))
-        log(f"{provider.name} error={result.error or '-'} "
-            f"took={time.monotonic() - started:.1f}s next_in={provider.schedule.interval()}s")
-        changed = True
     return status, changed
 
 
@@ -85,24 +88,35 @@ def main(argv: list[str] | None = None) -> int:
     status = load(status_path)
 
     stop = threading.Event()
-    for sig in (signal.SIGTERM, signal.SIGINT):
-        signal.signal(sig, lambda *_: stop.set())
+    watched = (signal.SIGTERM, signal.SIGINT)
+    previous = {sig: signal.getsignal(sig) for sig in watched}
+    if not args.once:
+        for sig in watched:
+            signal.signal(sig, lambda *_: stop.set())
 
     pending_write = False
-    while True:
-        force = args.once or consume_refresh(refresh_path)
-        status, changed = run_cycle(providers, status, time.time(), force, log)
-        if (changed or pending_write) and status is not None:
-            try:
-                write_atomic(status_path, status)
-                pending_write = False
-            except OSError as exc:  # e.g. the pill holds the file open; retry next tick
-                log(f"write failed {type(exc).__name__}; retrying")
-                pending_write = True
-        if args.once or stop.wait(TICK_S):
-            break
+    try:
+        while True:
+            force = args.once or consume_refresh(refresh_path)
+            status, changed = run_cycle(providers, status, time.time(), force, log)
+            if (changed or pending_write) and status is not None:
+                try:
+                    write_atomic(status_path, status)
+                    pending_write = False
+                except Exception as exc:  # e.g. the pill holds the file open; retry next tick
+                    if args.once:
+                        log(f"write failed {type(exc).__name__}")
+                    else:
+                        log(f"write failed {type(exc).__name__}; retrying")
+                    pending_write = True
+            if args.once or stop.wait(TICK_S):
+                break
+    finally:
+        for sig, handler in previous.items():
+            if handler is not None:
+                signal.signal(sig, handler)
     log("collector stopped")
-    return 0
+    return 1 if args.once and pending_write else 0
 
 
 if __name__ == "__main__":

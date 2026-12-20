@@ -1,4 +1,6 @@
+import contextlib
 import os
+import signal
 import tempfile
 import unittest
 from pathlib import Path
@@ -78,6 +80,158 @@ class MainOnceTest(unittest.TestCase):
                  mock.patch("main.log"):
                 self.assertEqual(main.main(["--once"]), 0)
             self.assertEqual(load(path)["providers"]["a"]["weekly"], 20)
+
+
+class ProviderIsolationTest(unittest.TestCase):
+    def test_fingerprint_failure_does_not_stop_other_providers(self):
+        def bad_fingerprint():
+            raise RuntimeError("secret-detail")
+        logs = []
+        providers = [Provider("a", lambda: ProviderResult(five_hour=1, weekly=2), bad_fingerprint, Schedule()),
+                     make("b", ProviderResult(five_hour=5, weekly=6))]
+        status, changed = run_cycle(providers, None, 0.0, False, logs.append)
+        self.assertTrue(changed)
+        self.assertEqual(status["providers"]["b"]["weekly"], 6)
+        joined = "\n".join(logs)
+        self.assertIn("RuntimeError", joined)
+        self.assertNotIn("secret-detail", joined)
+
+    def test_merge_failure_does_not_stop_other_providers(self):
+        real_merge = main.merge
+
+        def flaky_merge(previous, name, result, now_iso):
+            if name == "a":
+                raise RuntimeError("secret-detail")
+            return real_merge(previous, name, result, now_iso)
+
+        logs = []
+        providers = [make("a", ProviderResult(five_hour=1, weekly=2)),
+                     make("b", ProviderResult(five_hour=5, weekly=6))]
+        with mock.patch("main.merge", side_effect=flaky_merge):
+            status, _ = run_cycle(providers, None, 0.0, False, logs.append)
+        self.assertEqual(status["providers"]["b"]["weekly"], 6)
+        self.assertNotIn("a", status["providers"])
+        joined = "\n".join(logs)
+        self.assertIn("RuntimeError", joined)
+        self.assertNotIn("secret-detail", joined)
+
+
+class MainOnceWriteFailureTest(unittest.TestCase):
+    def test_once_returns_1_when_write_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "status.json"
+            with mock.patch.dict(os.environ, {"MWT_STATUS_PATH": str(path)}), \
+                 mock.patch("main.build_providers",
+                            return_value=[make("a", ProviderResult(five_hour=10, weekly=20))]), \
+                 mock.patch("main.write_atomic", side_effect=OSError("disk full")), \
+                 mock.patch("main.log") as log:
+                self.assertEqual(main.main(["--once"]), 1)
+            self.assertFalse(path.exists())
+            log.assert_any_call("write failed OSError")
+
+
+class SignalHandlerTest(unittest.TestCase):
+    def test_once_restores_signal_handlers(self):
+        watched = (signal.SIGINT, signal.SIGTERM)
+        before = {sig: signal.getsignal(sig) for sig in watched}
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "status.json"
+            with mock.patch.dict(os.environ, {"MWT_STATUS_PATH": str(path)}), \
+                 mock.patch("main.build_providers",
+                            return_value=[make("a", ProviderResult(five_hour=10, weekly=20))]), \
+                 mock.patch("main.log"):
+                self.assertEqual(main.main(["--once"]), 0)
+        self.assertEqual({sig: signal.getsignal(sig) for sig in watched}, before)
+
+
+class _LoopHang(Exception):
+    pass
+
+
+@contextlib.contextmanager
+def watchdog(seconds=10):
+    """Safety net: if the loop never stops, SIGALRM raises instead of hanging the suite."""
+    def on_alarm(*_):
+        raise _LoopHang("collector loop did not stop")
+    previous = signal.getsignal(signal.SIGALRM)
+    signal.signal(signal.SIGALRM, on_alarm)
+    signal.alarm(seconds)
+    try:
+        yield
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, previous)
+
+
+def run_main_loop(tmpdir, providers, argv=None):
+    """Run main.main() (no --once) in a temp dir with fast ticks. Returns (rc, log mock)."""
+    with mock.patch.dict(os.environ, {"MWT_STATUS_PATH": str(Path(tmpdir) / "status.json")}), \
+         mock.patch("main.build_providers", return_value=providers), \
+         mock.patch("main.TICK_S", 0.01), \
+         mock.patch("main.log") as log, \
+         watchdog():
+        rc = main.main(argv or [])
+    return rc, log
+
+
+class MainLoopTest(unittest.TestCase):
+    def test_sigterm_stops_loop_cleanly_and_restores_handlers(self):
+        watched = (signal.SIGINT, signal.SIGTERM)
+        before = {sig: signal.getsignal(sig) for sig in watched}
+        calls = []
+
+        def fetch():
+            calls.append(1)
+            if len(calls) == 1:
+                signal.raise_signal(signal.SIGTERM)
+            return ProviderResult(five_hour=10, weekly=20)
+
+        with tempfile.TemporaryDirectory() as d:
+            rc, log = run_main_loop(d, [Provider("a", fetch, lambda: None, Schedule())])
+            self.assertEqual(rc, 0)
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(load(Path(d) / "status.json")["providers"]["a"]["weekly"], 20)
+            log.assert_any_call("collector stopped")
+        self.assertEqual({sig: signal.getsignal(sig) for sig in watched}, before)
+
+    def test_refresh_request_forces_second_cycle(self):
+        with tempfile.TemporaryDirectory() as d:
+            refresh = Path(d) / "refresh.request"
+            calls = []
+
+            def fetch():
+                calls.append(1)
+                if len(calls) == 1:
+                    refresh.touch()  # the pill asks for a refresh while the schedule says "not due"
+                else:
+                    signal.raise_signal(signal.SIGTERM)
+                return ProviderResult(five_hour=1, weekly=2)
+
+            rc, _ = run_main_loop(d, [Provider("a", fetch, lambda: None, Schedule())])
+            self.assertEqual(rc, 0)
+            self.assertEqual(len(calls), 2)
+            self.assertFalse(refresh.exists())
+
+    def test_pending_write_is_retried_on_a_later_tick(self):
+        real_write = main.write_atomic
+        writes = []
+
+        def flaky_write(path, data):
+            writes.append(1)
+            if len(writes) == 1:
+                raise OSError("pill holds the file")
+            real_write(path, data)
+            signal.raise_signal(signal.SIGTERM)
+
+        with tempfile.TemporaryDirectory() as d:
+            providers = [Provider("a", lambda: ProviderResult(five_hour=10, weekly=20),
+                                  lambda: None, Schedule())]
+            with mock.patch("main.write_atomic", side_effect=flaky_write):
+                rc, log = run_main_loop(d, providers)
+            self.assertEqual(rc, 0)
+            self.assertEqual(len(writes), 2)
+            self.assertEqual(load(Path(d) / "status.json")["providers"]["a"]["weekly"], 20)
+            log.assert_any_call("write failed OSError; retrying")
 
 
 if __name__ == "__main__":
