@@ -15,7 +15,8 @@ A pílula lê `%LOCALAPPDATA%\MyWidgetTokens\status.json` (gravado pelo coletor)
 Gera `C:\Users\lfsouza\AppData\Local\MyWidgetTokens\app\MyWidgetTokens.exe`.
 
 ## Usar
-- Abrir: execute `MyWidgetTokens.exe`. Ela inicia o coletor no WSL sozinha
+- Abrir: tecle Windows e digite `MyWidgetTokens` (atalho criado pelo `publish.sh`), ou execute
+  `C:\Users\lfsouza\AppData\Local\MyWidgetTokens\app\MyWidgetTokens.exe`. Ela inicia o coletor no WSL sozinha
   (`wsl.exe -d Ubuntu-24.04 --exec python3 .../collector/main.py --exit-on-stdin-eof`).
 - Arraste com o botão esquerdo; a posição fica salva.
 - Bandeja: Atualizar agora, Opacidade, Fixar posição, Sair.

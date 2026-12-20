@@ -16,3 +16,13 @@ fi
 mkdir -p "$dest"
 cp "$repo/pill/publish/MyWidgetTokens.exe" "$dest/"
 echo "Instalado em $dest/MyWidgetTokens.exe"
+
+# Atalho no Menu Iniciar (Windows + digitar "MyWidgetTokens" abre a pílula). Sobrescreve se já existir.
+powershell.exe -NoProfile -Command '
+  $exe = Join-Path $env:LOCALAPPDATA "MyWidgetTokens\app\MyWidgetTokens.exe"
+  $lnk = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\MyWidgetTokens.lnk"
+  $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+  $s.TargetPath = $exe
+  $s.WorkingDirectory = Split-Path $exe
+  $s.Save()' >/dev/null
+echo "Atalho no Menu Iniciar: MyWidgetTokens"
