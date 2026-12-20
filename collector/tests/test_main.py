@@ -1,7 +1,9 @@
 import contextlib
+import io
 import os
 import signal
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -261,6 +263,36 @@ class _BrokenStderr:
 
     def flush(self):
         raise self.exc
+
+
+class StdinEofTest(unittest.TestCase):
+    def test_watch_sets_stop_at_eof(self):
+        stop = threading.Event()
+        main.watch_stdin_eof(io.BytesIO(b"ignored data"), stop)
+        self.assertTrue(stop.is_set())
+
+    def test_watch_sets_stop_on_read_error(self):
+        class Broken:
+            def read(self, n):
+                raise OSError("closed")
+        stop = threading.Event()
+        main.watch_stdin_eof(Broken(), stop)
+        self.assertTrue(stop.is_set())
+
+    def test_loop_exits_when_stdin_closes(self):
+        calls = []
+
+        def fetch():
+            calls.append(1)
+            return ProviderResult(five_hour=1, weekly=2)
+
+        providers = [Provider("a", fetch, lambda: None, Schedule())]
+        fake_stdin = io.TextIOWrapper(io.BytesIO(b""))
+        with tempfile.TemporaryDirectory() as d, mock.patch("main.sys.stdin", fake_stdin):
+            rc, log = run_main_loop(d, providers, ["--exit-on-stdin-eof"])
+        self.assertEqual(rc, 0)
+        self.assertGreaterEqual(len(calls), 1)
+        log.assert_any_call("collector stopped")
 
 
 class LogGuardTest(unittest.TestCase):

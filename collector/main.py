@@ -79,9 +79,21 @@ def consume_refresh(path: Path) -> bool:
         return False
 
 
+def watch_stdin_eof(stream, stop: threading.Event) -> None:
+    """Set `stop` when `stream` hits EOF. The pill holds our stdin pipe, so EOF means the pill is gone."""
+    try:
+        while stream.read(4096):
+            pass
+    except (OSError, ValueError):
+        pass
+    stop.set()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="MyWidgetTokens usage collector")
     parser.add_argument("--once", action="store_true", help="run one forced cycle and exit")
+    parser.add_argument("--exit-on-stdin-eof", action="store_true",
+                        help="stop when stdin closes (used by the Windows pill)")
     args = parser.parse_args(argv)
 
     status_path = Path(os.environ.get("MWT_STATUS_PATH", DEFAULT_STATUS_PATH))
@@ -96,6 +108,12 @@ def main(argv: list[str] | None = None) -> int:
     if not args.once:
         for sig in watched:
             signal.signal(sig, lambda *_: stop.set())
+    if args.exit_on_stdin_eof and not args.once:
+        stream = getattr(sys.stdin, "buffer", None)
+        if stream is None:  # no stdin at all: nobody is holding us alive
+            stop.set()
+        else:
+            threading.Thread(target=watch_stdin_eof, args=(stream, stop), daemon=True).start()
 
     pending_write = False
     try:
