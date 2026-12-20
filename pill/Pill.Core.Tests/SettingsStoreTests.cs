@@ -59,6 +59,42 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void Corrupt_file_is_backed_up_to_bad_before_load_returns_defaults()
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(FilePath, "{ not json");
+
+        SettingsStore.Load(FilePath);
+
+        Assert.Equal("{ not json", File.ReadAllText(FilePath + ".bad"));
+        Assert.Equal("{ not json", File.ReadAllText(FilePath));
+    }
+
+    [Fact]
+    public void Save_after_corrupt_load_keeps_original_bytes_in_bad_file()
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(FilePath, "{ not json");
+
+        var s = SettingsStore.Load(FilePath);
+        s.Opacity = 0.6;
+        SettingsStore.Save(FilePath, s);
+
+        Assert.Equal("{ not json", File.ReadAllText(FilePath + ".bad"));
+        Assert.Equal(0.6, SettingsStore.Load(FilePath).Opacity);
+    }
+
+    [Fact]
+    public void Valid_file_does_not_create_bad_file()
+    {
+        SettingsStore.Save(FilePath, new PillSettings { Opacity = 0.6 });
+
+        SettingsStore.Load(FilePath);
+
+        Assert.False(File.Exists(FilePath + ".bad"));
+    }
+
+    [Fact]
     public void Invalid_values_fall_back_to_defaults()
     {
         Directory.CreateDirectory(_dir);

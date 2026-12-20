@@ -39,9 +39,28 @@ public static class SettingsStore
         {
             return Sanitize(JsonSerializer.Deserialize<PillSettings>(File.ReadAllText(path), Options) ?? new());
         }
-        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
+        catch (JsonException)
         {
-            return new PillSettings(); // corrupt file is left alone so the user can fix it by hand
+            // Corrupt file stays in place so the user can fix it by hand; a copy is kept
+            // as pill.json.bad because the next Save overwrites pill.json with defaults.
+            TryBackup(path);
+            return new PillSettings();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return new PillSettings(); // unreadable (e.g. locked): no backup, the content is not known
+        }
+    }
+
+    static void TryBackup(string path)
+    {
+        try
+        {
+            File.Copy(path, path + ".bad", overwrite: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // best effort: Load must never throw because of the backup
         }
     }
 
