@@ -74,7 +74,8 @@ public partial class MainWindow : Window
     void OnDrag(object sender, MouseButtonEventArgs e)
     {
         if (_settings.Locked) return;
-        DragMove(); // blocks until the mouse button is released
+        try { DragMove(); } // blocks until the mouse button is released
+        catch (InvalidOperationException) { return; } // button already up: no move, no save
         _settings.Right = Left + ActualWidth;
         _settings.Top = Top;
         Reposition(); // pulls it back if it was dropped outside every monitor
