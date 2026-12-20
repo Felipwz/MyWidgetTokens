@@ -48,6 +48,31 @@ class MergeTest(unittest.TestCase):
         self.assertEqual(s["providers"]["claude"]["fetched_at"], "t1")
         self.assertEqual(s["providers"]["antigravity"]["weekly"], 3)
 
+    def test_error_tolerates_corrupted_provider_entry(self):
+        for corrupted in ("x", [1], 5):
+            with self.subTest(corrupted=corrupted):
+                previous = {"schema_version": 1, "providers": {"claude": corrupted}}
+                entry = merge(previous, "claude", ProviderResult.failure("schema"), "t")["providers"]["claude"]
+                self.assertIsNone(entry["five_hour"])
+                self.assertEqual(entry["extra"], [])
+                self.assertEqual(entry["error"], "schema")
+
+    def test_error_copies_extra_instead_of_aliasing(self):
+        first = merge(None, "claude", OK, "t1")
+        second = merge(first, "claude", ProviderResult.failure("rate_limited"), "t2")
+        self.assertEqual(second["providers"]["claude"]["extra"], first["providers"]["claude"]["extra"])
+        self.assertIsNot(second["providers"]["claude"]["extra"], first["providers"]["claude"]["extra"])
+        second["providers"]["claude"]["extra"][0]["label"] = "changed"
+        self.assertEqual(first["providers"]["claude"]["extra"][0]["label"], "Claude/GPT")
+
+    def test_recovers_after_error(self):
+        first = merge(None, "claude", OK, "t1")
+        failed = merge(first, "claude", ProviderResult.failure("rate_limited"), "t2")
+        recovered = merge(failed, "claude", OK, "t3")
+        entry = recovered["providers"]["claude"]
+        self.assertIsNone(entry["error"])
+        self.assertEqual(entry["fetched_at"], "t3")
+
 
 class FileTest(unittest.TestCase):
     def test_round_trip_and_no_tmp_left(self):

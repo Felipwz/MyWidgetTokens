@@ -24,9 +24,12 @@ def merge(previous: dict | None, name: str, result: ProviderResult, now_iso: str
             "error": None,
         }
     else:
-        old = providers.get(name) or {}
+        old = providers.get(name)
+        if not isinstance(old, dict):
+            old = {}
         entry = {key: old.get(key) for key in _KEPT_ON_ERROR}
-        entry["extra"] = entry["extra"] or []
+        extra = entry["extra"]
+        entry["extra"] = [dict(item) for item in extra if isinstance(item, dict)] if isinstance(extra, list) else []
         entry["error"] = result.error
     providers[name] = entry
     return {"schema_version": SCHEMA_VERSION, "updated_at": now_iso, "providers": providers}
