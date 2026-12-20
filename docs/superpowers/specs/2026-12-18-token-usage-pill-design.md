@@ -3,6 +3,7 @@
 - **Data:** 2026-12-18
 - **Status:** design aprovado em conversa; visual validado com mockup (`docs/design/pill-mockup.html`) em 2026-12-20
 - **Ambiente-alvo:** Windows 11 (usuário `lfsouza`) + WSL2 `Ubuntu-24.04` (usuário `felipwz`)
+- **Revisão 2026-12-20 (Plano 2):** .NET 8 → .NET 10 (fim de suporte do 8 em 10/11/2026); coletor ganha `--exit-on-stdin-eof`; pílula com instância única; tooltip em texto simples até o Plano 3.
 
 ## 1. Objetivo
 
@@ -31,7 +32,7 @@ O motivo de construir em vez de usar widget de terceiros é não expor credencia
 ```
 WSL Ubuntu-24.04                                   Windows 11
 ┌──────────────────────────────────┐              ┌──────────────────────────────┐
-│ collector/  (Python 3.12, stdlib)│              │ pill/  (C# .NET 8, WPF)      │
+│ collector/  (Python 3.12, stdlib)│              │ pill/  (C# .NET 10, WPF)     │
 │                                  │              │                              │
 │ providers/claude.py ── HTTPS ──► api.anthropic  │ inicia o coletor via wsl.exe │
 │ providers/antigravity.py ─► agy  │ status.json  │ lê status.json a cada 5 s    │
@@ -139,9 +140,9 @@ Em caso de erro, o provedor mantém os últimos valores bons e o `fetched_at` de
 
 ### 5.1 Projetos
 
-- `pill/Pill.Core` (`net8.0`, sem WPF): leitura e validação do `status.json`, regras de cor, detecção de desatualizado, textos de tooltip. **Testável no Linux.**
-- `pill/Pill.App` (`net8.0-windows`, WPF + `UseWindowsForms` para o `NotifyIcon`): janela, bandeja, inicialização do coletor.
-- `pill/Pill.Core.Tests` (xUnit, `net8.0`): roda no WSL com `dotnet test`.
+- `pill/Pill.Core` (`net10.0`, sem WPF): leitura e validação do `status.json`, regras de cor, detecção de desatualizado, textos de tooltip. **Testável no Linux.**
+- `pill/Pill.App` (`net10.0-windows`, WPF + `UseWindowsForms` para o `NotifyIcon`): janela, bandeja, inicialização do coletor.
+- `pill/Pill.Core.Tests` (xUnit, `net10.0`): roda no WSL com `dotnet test`.
 
 ### 5.2 Janela
 
@@ -177,11 +178,14 @@ Menu: **Atualizar agora** (cria `refresh.request`), **Opacidade** (60/70/85/100%
 A pílula inicia o coletor como processo filho:
 
 ```
-wsl.exe -d Ubuntu-24.04 --exec python3 /home/felipwz/ProjetosPessoais/MyWidgetTokens/collector/main.py
+wsl.exe -d Ubuntu-24.04 --exec python3 /home/felipwz/ProjetosPessoais/MyWidgetTokens/collector/main.py --exit-on-stdin-eof
 ```
 
 - Se o processo filho morrer, reinicia com backoff (10 s → 1 min → 5 min).
 - Ao sair, encerra o filho.
+- A pílula segura o stdin do coletor aberto (pipe). Com `--exit-on-stdin-eof`, o coletor encerra quando o stdin fecha — inclusive se a pílula morrer sem chance de limpar. Isso evita coletores órfãos no WSL.
+- stdout/stderr do coletor são lidos e descartados (sem isso o pipe enche e o coletor trava).
+- Instância única (mutex `Local\MyWidgetTokens.Pill`): abrir a pílula de novo não cria segundo coletor.
 - A pílula não lê nada da saída do coletor além do código de término; o contrato é só o `status.json`.
 - Um único ponto de auto-início: atalho da pílula na pasta Inicializar do Windows (`shell:startup`).
 - Efeito colateral aceito: mantém a VM do WSL ligada enquanto a pílula roda.
@@ -235,8 +239,8 @@ docs/superpowers/specs/
 
 ## 8. Build e execução
 
-- WSL: instalar `dotnet-sdk-8.0` (apt).
-- Publicação: `dotnet publish pill/Pill.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableWindowsTargeting=true`.
+- WSL: instalar `dotnet-sdk-10.0` (apt).
+- Publicação: `dotnet publish pill/Pill.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true`.
 - Saída copiada para `C:\Users\lfsouza\AppData\Local\MyWidgetTokens\app\`.
 - Coletor roda direto do repositório no WSL (sem build).
 

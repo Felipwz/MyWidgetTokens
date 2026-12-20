@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="Pill.App/Pill.App.csproj" />
+  <Project Path="Pill.Core.Tests/Pill.Core.Tests.csproj" />
+  <Project Path="Pill.Core/Pill.Core.csproj" />
+</Solution>
