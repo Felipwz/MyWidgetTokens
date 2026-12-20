@@ -28,6 +28,11 @@ public partial class MainWindow : Window
         SourceInitialized += (_, _) => NativeMethods.HideFromAltTab(this);
         SizeChanged += (_, _) => Reposition();
         MouseLeftButtonDown += OnDrag;
+        Closing += (_, e) =>
+        {
+            // Alt+F4 must not close the pill while the tray/collector keep running.
+            if (Application.Current is App app && !app.Exiting) e.Cancel = true;
+        };
         Loaded += (_, _) =>
         {
             Refresh();

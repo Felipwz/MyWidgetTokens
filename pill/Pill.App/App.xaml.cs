@@ -11,9 +11,20 @@ public partial class App : Application
     CollectorHost? _collector;
     TrayIcon? _tray;
 
+    /// <summary>True once a real shutdown started; MainWindow cancels Closing (Alt+F4) until then.</summary>
+    public bool Exiting { get; private set; }
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        // Unexpected UI-thread exception: shut down cleanly (tray icon removed, collector gets EOF, mutex released).
+        DispatcherUnhandledException += (_, args) =>
+        {
+            args.Handled = true;
+            Exiting = true;
+            Shutdown();
+        };
 
         // One pill = one collector. A second launch exits silently.
         _single = new Mutex(true, @"Local\MyWidgetTokens.Pill", out _ownsMutex);
@@ -40,14 +51,25 @@ public partial class App : Application
                 settings.Locked = value;
                 SettingsStore.TrySave(paths.SettingsFile, settings);
             },
-            exit: () => Shutdown());
+            exit: () =>
+            {
+                Exiting = true;
+                Shutdown();
+            });
 
         window.Show();
         _collector.Start();
     }
 
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        Exiting = true;   // let Windows logoff/shutdown close the pill window
+        base.OnSessionEnding(e);
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
+        Exiting = true;
         try
         {
             _tray?.Dispose();   // first: the icon disappears now, not after the collector wait

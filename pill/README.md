@@ -1,7 +1,7 @@
 # Pílula MyWidgetTokens (Windows)
 
 Janela pequena, sempre visível, com o % usado das janelas de 5 h e semanal do Claude e do Antigravity.
-Lê só `%LOCALAPPDATA%\MyWidgetTokens\status.json` (gravado pelo coletor). Não lê segredo nem acessa a rede.
+A pílula lê `%LOCALAPPDATA%\MyWidgetTokens\status.json` (gravado pelo coletor), lê/grava `pill.json` e cria `refresh.request`. O processo da pílula não lê segredo nem faz chamada de rede; o coletor que ela inicia faz.
 
 ## Pré-requisito (WSL)
     sudo apt-get install -y dotnet-sdk-10.0

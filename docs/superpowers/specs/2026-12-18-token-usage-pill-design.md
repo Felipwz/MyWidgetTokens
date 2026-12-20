@@ -3,7 +3,7 @@
 - **Data:** 2026-12-18
 - **Status:** design aprovado em conversa; visual validado com mockup (`docs/design/pill-mockup.html`) em 2026-12-20
 - **Ambiente-alvo:** Windows 11 (usuário `lfsouza`) + WSL2 `Ubuntu-24.04` (usuário `felipwz`)
-- **Revisão 2026-12-20 (Plano 2):** .NET 8 → .NET 10 (fim de suporte do 8 em 10/11/2026); coletor ganha `--exit-on-stdin-eof`; pílula com instância única; tooltip em texto simples até o Plano 3.
+- **Revisão 2026-12-20 (Plano 2):** .NET 8 → .NET 10 (fim de suporte do 8 em 10/11/2026); coletor ganha `--exit-on-stdin-eof`; pílula com instância única; tooltip em texto simples até o Plano 3; com `status.json` ausente/ilegível e SEM dado anterior o provedor mostra `!` (erro sem dado, código `no_data`), com dado anterior mostra cinza + relógio (defasado).
 
 ## 1. Objetivo
 
