@@ -130,6 +130,22 @@ class MainOnceWriteFailureTest(unittest.TestCase):
             log.assert_any_call("write failed OSError")
 
 
+class MainOnceNonOSErrorWriteTest(unittest.TestCase):
+    def test_once_returns_1_for_non_oserror_write_failures(self):
+        for exc in (TypeError("bad"), ValueError("bad")):
+            with self.subTest(exc=type(exc).__name__):
+                with tempfile.TemporaryDirectory() as d:
+                    path = Path(d) / "status.json"
+                    with mock.patch.dict(os.environ, {"MWT_STATUS_PATH": str(path)}), \
+                         mock.patch("main.build_providers",
+                                    return_value=[make("a", ProviderResult(five_hour=10, weekly=20))]), \
+                         mock.patch("main.write_atomic", side_effect=exc), \
+                         mock.patch("main.log") as log:
+                        self.assertEqual(main.main(["--once"]), 1)
+                    self.assertFalse(path.exists())
+                    log.assert_any_call(f"write failed {type(exc).__name__}")
+
+
 class SignalHandlerTest(unittest.TestCase):
     def test_once_restores_signal_handlers(self):
         watched = (signal.SIGINT, signal.SIGTERM)
