@@ -1,9 +1,15 @@
 import copy
+import json
+import os
+import subprocess
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
 from model import SchemaError
 from providers import antigravity
-from tests.helpers import load_fixture
+from tests.helpers import fixture_text, load_fixture
 
 
 class ParseTest(unittest.TestCase):
@@ -48,6 +54,69 @@ class ParseTest(unittest.TestCase):
         for raw in ([], {}, {"command": {"data": {"groups": "nope"}}}):
             with self.subTest(raw=raw), self.assertRaises(SchemaError):
                 antigravity.parse(raw)
+
+
+class FetchTest(unittest.TestCase):
+    def setUp(self):
+        self.calls = []
+
+    def runner(self, code=0, out=None, err="", exc=None):
+        def run(cmd, env, timeout):
+            self.calls.append((cmd, env, timeout))
+            if exc is not None:
+                raise exc
+            return code, fixture_text("agy_usage_ok.json") if out is None else out, err
+        return run
+
+    def fetch(self, **kwargs):
+        return antigravity.fetch(run=self.runner(**kwargs), find=lambda: "/opt/agy")
+
+    def test_success_runs_official_cli(self):
+        r = self.fetch()
+        self.assertIsNone(r.error)
+        self.assertEqual((r.five_hour, r.weekly), (0, 3))
+        cmd, env, timeout = self.calls[0]
+        self.assertEqual(cmd, ["/opt/agy", "usage", "--output-format", "json"])
+        self.assertEqual(env["AGY_CLI_DISABLE_AUTO_UPDATE"], "true")
+        self.assertEqual(timeout, 30)
+
+    def test_cli_not_found(self):
+        r = antigravity.fetch(run=self.runner(), find=lambda: None)
+        self.assertEqual(r.error, "cli_missing")
+        self.assertEqual(self.calls, [])
+        self.assertEqual(self.fetch(exc=FileNotFoundError()).error, "cli_missing")
+
+    def test_timeout(self):
+        self.assertEqual(self.fetch(exc=subprocess.TimeoutExpired("agy", 30)).error, "timeout")
+
+    def test_login_required(self):
+        out = json.dumps({"status": "ERROR", "response": "Please sign in with agy first"})
+        self.assertEqual(self.fetch(code=1, out=out).error, "missing_credentials")
+
+    def test_garbage_output_is_schema(self):
+        self.assertEqual(self.fetch(code=1, out="oops").error, "schema")
+
+    def test_success_with_bad_shape_is_schema(self):
+        out = json.dumps({"status": "SUCCESS", "command": {}})
+        self.assertEqual(self.fetch(out=out).error, "schema")
+
+
+class FindAgyTest(unittest.TestCase):
+    def test_falls_back_to_local_bin(self):
+        with tempfile.TemporaryDirectory() as d:
+            agy = Path(d) / ".local" / "bin" / "agy"
+            agy.parent.mkdir(parents=True)
+            agy.write_text("#!/bin/sh\n")
+            os.chmod(agy, 0o755)
+            with mock.patch("shutil.which", return_value=None), \
+                 mock.patch("pathlib.Path.home", return_value=Path(d)):
+                self.assertEqual(antigravity.find_agy(), str(agy))
+
+    def test_none_when_absent(self):
+        with tempfile.TemporaryDirectory() as d, \
+             mock.patch("shutil.which", return_value=None), \
+             mock.patch("pathlib.Path.home", return_value=Path(d)):
+            self.assertIsNone(antigravity.find_agy())
 
 
 if __name__ == "__main__":
