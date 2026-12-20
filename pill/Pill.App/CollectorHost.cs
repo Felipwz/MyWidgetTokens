@@ -89,7 +89,8 @@ sealed class CollectorHost : IDisposable
             process.StandardInput.Close(); // EOF: the collector stops on its own
             if (!process.WaitForExit(3000)) process.Kill(entireProcessTree: true);
         }
-        catch (Exception e) when (e is InvalidOperationException or Win32Exception or System.IO.IOException)
+        catch (Exception e) when (e is InvalidOperationException or Win32Exception or System.IO.IOException
+            or AggregateException or NotSupportedException)
         {
             // already gone
         }

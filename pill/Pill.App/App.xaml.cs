@@ -48,10 +48,22 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
-        _collector?.Dispose();
-        _tray?.Dispose();
-        if (_ownsMutex) _single?.ReleaseMutex();
-        _single?.Dispose();
-        base.OnExit(e);
+        try
+        {
+            _tray?.Dispose();   // first: the icon disappears now, not after the collector wait
+            _collector?.Dispose();
+        }
+        finally
+        {
+            try
+            {
+                if (_ownsMutex) _single?.ReleaseMutex();
+                _single?.Dispose();
+            }
+            finally
+            {
+                base.OnExit(e);
+            }
+        }
     }
 }
