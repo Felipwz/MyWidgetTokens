@@ -41,7 +41,10 @@ def build_providers() -> list[Provider]:
 
 
 def log(message: str) -> None:
-    print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {message}", file=sys.stderr, flush=True)
+    try:
+        print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {message}", file=sys.stderr, flush=True)
+    except (OSError, ValueError):  # stderr closed by the parent (BrokenPipeError) or closed file: never kill the daemon
+        pass
 
 
 def run_cycle(providers: list[Provider], status: dict | None, now: float, force: bool,

@@ -32,7 +32,10 @@ def _windows(group: dict) -> tuple[int, int, str | None, str | None]:
         fraction = bucket.get("remaining_fraction")
         if isinstance(fraction, bool) or not isinstance(fraction, (int, float)):
             raise SchemaError("remaining_fraction")
-        found[bucket.get("window")] = (pct((1 - fraction) * 100), to_utc_iso(bucket.get("reset_time")))
+        window = bucket.get("window")
+        if not isinstance(window, str):  # unhashable values (list/dict) would crash the dict key below
+            raise SchemaError("window")
+        found[window] = (pct((1 - fraction) * 100), to_utc_iso(bucket.get("reset_time")))
     if "5h" not in found or "weekly" not in found:
         raise SchemaError("windows")
     (five, five_reset), (week, week_reset) = found["5h"], found["weekly"]
@@ -79,7 +82,9 @@ def find_agy() -> str | None:
 
 
 def default_run(cmd: list[str], env: dict, timeout: float) -> tuple[int, str, str]:
-    proc = subprocess.run(cmd, env=env, timeout=timeout, capture_output=True, text=True)
+    # stdin closed: an unauthenticated agy must not wait for input. Explicit UTF-8: not the locale.
+    proc = subprocess.run(cmd, env=env, timeout=timeout, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
     return proc.returncode, proc.stdout, proc.stderr
 
 

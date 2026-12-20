@@ -39,9 +39,12 @@ class ProviderResult:
 
 def pct(value: float) -> int:
     """Round half up and clamp to 0..100. NaN/inf is a schema violation, not a crash."""
-    if not math.isfinite(value):
-        raise SchemaError("non-finite percentage")
-    return max(0, min(100, math.floor(value + 0.5)))
+    try:
+        if not math.isfinite(value):
+            raise SchemaError("non-finite percentage")
+        return max(0, min(100, math.floor(value + 0.5)))
+    except OverflowError:  # huge int (e.g. 10**400) cannot be converted to float
+        raise SchemaError("out-of-range percentage") from None
 
 
 def to_utc_iso(value) -> str | None:
@@ -54,7 +57,11 @@ def to_utc_iso(value) -> str | None:
         return None
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    try:
+        utc = dt.astimezone(timezone.utc)
+    except OverflowError:  # e.g. year 1 with a positive offset: outside datetime's range in UTC
+        return None
+    return utc.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def epoch_to_iso(ts: float) -> str:

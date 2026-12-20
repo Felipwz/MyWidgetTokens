@@ -6,6 +6,7 @@ never places it in a ProviderResult.
 """
 from __future__ import annotations
 
+import http.client
 import json
 import time
 import urllib.error
@@ -105,7 +106,7 @@ def fetch(http_get: HttpGet = default_http_get,
         if isinstance(exc.reason, TimeoutError):
             return ProviderResult.failure(ERR_TIMEOUT)
         return ProviderResult.failure(ERR_NETWORK)
-    except OSError:
+    except (OSError, http.client.HTTPException):  # HTTPException (IncompleteRead, BadStatusLine) is not an OSError
         return ProviderResult.failure(ERR_NETWORK)
 
     if status == 401:

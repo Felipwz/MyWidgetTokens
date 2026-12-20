@@ -250,5 +250,35 @@ class MainLoopTest(unittest.TestCase):
             log.assert_any_call("write failed OSError; retrying")
 
 
+class _BrokenStderr:
+    """Stands in for a stderr whose reader went away (BrokenPipeError) or was closed (ValueError)."""
+
+    def __init__(self, exc):
+        self.exc = exc
+
+    def write(self, _text):
+        raise self.exc
+
+    def flush(self):
+        raise self.exc
+
+
+class LogGuardTest(unittest.TestCase):
+    def test_log_never_raises_when_stderr_is_broken(self):
+        for exc in (BrokenPipeError(), ValueError("I/O operation on closed file")):
+            with self.subTest(exc=type(exc).__name__), \
+                 mock.patch("sys.stderr", _BrokenStderr(exc)):
+                main.log("x")  # must not raise
+
+    def test_run_cycle_survives_broken_stderr_when_provider_raises(self):
+        def boom():
+            raise RuntimeError("x")
+        with mock.patch("sys.stderr", _BrokenStderr(BrokenPipeError())):
+            status, changed = run_cycle([Provider("a", boom, lambda: None, Schedule())],
+                                        None, 0.0, False)
+        self.assertTrue(changed)
+        self.assertEqual(status["providers"]["a"]["error"], "internal")
+
+
 if __name__ == "__main__":
     unittest.main()

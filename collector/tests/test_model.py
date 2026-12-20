@@ -19,8 +19,15 @@ class PctTest(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(SchemaError):
                 pct(bad)
 
+    def test_int_too_large_for_float_is_schema_error(self):
+        with self.assertRaises(SchemaError):
+            pct(10 ** 400)
+
 
 class IsoTest(unittest.TestCase):
+    def test_out_of_range_offset_returns_none(self):
+        self.assertIsNone(to_utc_iso("0001-01-01T00:00:00+05:00"))
+
     def test_offset_becomes_z(self):
         self.assertEqual(to_utc_iso("2026-12-20T18:30:00+00:00"), "2026-12-20T18:30:00Z")
 

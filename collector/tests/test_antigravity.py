@@ -50,6 +50,13 @@ class ParseTest(unittest.TestCase):
         with self.assertRaises(SchemaError):
             antigravity.parse(raw)
 
+    def test_unhashable_window_is_schema_error(self):
+        for bad in (["5h"], {"name": "5h"}):
+            raw = copy.deepcopy(self.raw)
+            self.groups(raw)[0]["buckets"][0]["window"] = bad
+            with self.subTest(bad=bad), self.assertRaises(SchemaError):
+                antigravity.parse(raw)
+
     def test_wrong_root_is_schema_error(self):
         for raw in ([], {}, {"command": {"data": {"groups": "nope"}}}):
             with self.subTest(raw=raw), self.assertRaises(SchemaError):
@@ -131,6 +138,17 @@ class FindAgyTest(unittest.TestCase):
              mock.patch("shutil.which", return_value=None), \
              mock.patch("pathlib.Path.home", return_value=Path(d)):
             self.assertIsNone(antigravity.find_agy())
+
+
+class DefaultRunTest(unittest.TestCase):
+    def test_closes_stdin_and_decodes_utf8_with_replacement(self):
+        done = subprocess.CompletedProcess(["agy"], 0, stdout="out", stderr="err")
+        with mock.patch("subprocess.run", return_value=done) as run:
+            result = antigravity.default_run(["agy"], {}, 5)
+        self.assertEqual(result, (0, "out", "err"))
+        run.assert_called_once_with(["agy"], env={}, timeout=5, capture_output=True,
+                                    text=True, encoding="utf-8", errors="replace",
+                                    stdin=subprocess.DEVNULL)
 
 
 if __name__ == "__main__":

@@ -1,4 +1,5 @@
 import copy
+import http.client
 import http.server
 import os
 import tempfile
@@ -6,6 +7,7 @@ import threading
 import unittest
 import urllib.error
 from pathlib import Path
+from unittest import mock
 
 from model import SchemaError
 from providers import claude
@@ -135,6 +137,12 @@ class FetchTest(unittest.TestCase):
         r = claude.fetch(http_get=self.http(exc=urllib.error.URLError("dns failure")), cred_path=self.cred)
         self.assertEqual(r.error, "network")
 
+    def test_truncated_or_malformed_http_response_is_network(self):
+        for exc in (http.client.IncompleteRead(b""), http.client.BadStatusLine("x")):
+            with self.subTest(exc=type(exc).__name__):
+                r = claude.fetch(http_get=self.http(exc=exc), cred_path=self.cred)
+                self.assertEqual(r.error, "network")
+
     def test_locally_expired_token_skips_request(self):
         cred = write_credentials(self.dir, expires_ms=1_000_000)
         r = claude.fetch(http_get=self.http(), cred_path=cred, now=lambda: 2_000.0)
@@ -152,6 +160,12 @@ class FetchTest(unittest.TestCase):
 
 class NoRedirectTest(unittest.TestCase):
     """The Bearer token must never be forwarded to a redirect target."""
+
+    def setUp(self):
+        # Local server must bypass any http_proxy in the environment (urllib reads no_proxy per request).
+        patcher = mock.patch.dict(os.environ, {"no_proxy": "127.0.0.1", "NO_PROXY": "127.0.0.1"})
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def _serve(self, handler_cls):
         server = http.server.HTTPServer(("127.0.0.1", 0), handler_cls)
