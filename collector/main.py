@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""MyWidgetTokens collector: polls usage providers and writes status.json for the Windows pill.
+
+Security rules (see spec section 2): no secrets in status.json or logs; logs carry only
+provider name, error code, duration and next interval; never log exception messages.
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import signal
+import sys
+import threading
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable
+
+from model import ERR_INTERNAL, ProviderResult, epoch_to_iso
+from providers import antigravity, claude
+from schedule import Schedule
+from status_writer import load, merge, write_atomic
+
+DEFAULT_STATUS_PATH = "/mnt/c/Users/lfsouza/AppData/Local/MyWidgetTokens/status.json"
+TICK_S = 5
+
+
+@dataclass
+class Provider:
+    name: str
+    fetch: Callable[[], ProviderResult]
+    fingerprint: Callable[[], object]
+    schedule: Schedule
+
+
+def build_providers() -> list[Provider]:
+    return [
+        Provider("claude", claude.fetch, claude.credentials_fingerprint, Schedule()),
+        Provider("antigravity", antigravity.fetch, lambda: None, Schedule()),
+    ]
+
+
+def log(message: str) -> None:
+    print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {message}", file=sys.stderr, flush=True)
+
+
+def run_cycle(providers: list[Provider], status: dict | None, now: float, force: bool,
+              log: Callable[[str], None] = log) -> tuple[dict | None, bool]:
+    changed = False
+    for provider in providers:
+        fingerprint = provider.fingerprint()
+        if not provider.schedule.is_due(now, fingerprint, force):
+            continue
+        started = time.monotonic()
+        try:
+            result = provider.fetch()
+        except Exception as exc:  # message deliberately not logged: it may carry request data
+            log(f"{provider.name} unexpected {type(exc).__name__}")
+            result = ProviderResult.failure(ERR_INTERNAL)
+        provider.schedule.record(result.error, now, fingerprint)
+        status = merge(status, provider.name, result, epoch_to_iso(now))
+        log(f"{provider.name} error={result.error or '-'} "
+            f"took={time.monotonic() - started:.1f}s next_in={provider.schedule.interval()}s")
+        changed = True
+    return status, changed
+
+
+def consume_refresh(path: Path) -> bool:
+    try:
+        path.unlink()
+        return True
+    except OSError:
+        return False
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="MyWidgetTokens usage collector")
+    parser.add_argument("--once", action="store_true", help="run one forced cycle and exit")
+    args = parser.parse_args(argv)
+
+    status_path = Path(os.environ.get("MWT_STATUS_PATH", DEFAULT_STATUS_PATH))
+    status_path.parent.mkdir(parents=True, exist_ok=True)
+    refresh_path = status_path.with_name("refresh.request")
+    providers = build_providers()
+    status = load(status_path)
+
+    stop = threading.Event()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, lambda *_: stop.set())
+
+    pending_write = False
+    while True:
+        force = args.once or consume_refresh(refresh_path)
+        status, changed = run_cycle(providers, status, time.time(), force, log)
+        if (changed or pending_write) and status is not None:
+            try:
+                write_atomic(status_path, status)
+                pending_write = False
+            except OSError as exc:  # e.g. the pill holds the file open; retry next tick
+                log(f"write failed {type(exc).__name__}; retrying")
+                pending_write = True
+        if args.once or stop.wait(TICK_S):
+            break
+    log("collector stopped")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
