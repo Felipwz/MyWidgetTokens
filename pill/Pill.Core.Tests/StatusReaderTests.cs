@@ -85,6 +85,39 @@ public class StatusReaderTests
         Assert.Equal("rate_limited", StatusReader.Parse(json)!.Providers["claude"].Error);
     }
 
+    [Theory]
+    [InlineData("{\"schema_version\": 1, \"providers\": {\"claude\": {\"error\": \"\\ud800\"}}}")]
+    [InlineData("{\"schema_version\": 1, \"updated_at\": \"\\ud800\", \"providers\": {}}")]
+    [InlineData("{\"schema_version\": 1, \"providers\": {\"\\ud800\": {\"weekly\": 1}}}")]
+    public void Unpaired_surrogate_escape_returns_null(string json)
+    {
+        Assert.Null(StatusReader.Parse(json));
+    }
+
+    [Fact]
+    public void Lone_surrogate_in_input_string_returns_null()
+    {
+        // O próprio texto C# contém um surrogate isolado dentro de uma string JSON válida.
+        const string json = "{\"schema_version\": 1, \"providers\": {\"c\ud800\": {}}}";
+
+        Assert.Null(StatusReader.Parse(json));
+    }
+
+    [Fact]
+    public void ReadFile_with_unpaired_surrogate_escape_returns_null()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".json");
+        File.WriteAllText(path, "{\"schema_version\": 1, \"providers\": {\"claude\": {\"error\": \"\\ud800\"}}}");
+        try
+        {
+            Assert.Null(StatusReader.ReadFile(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     [Fact]
     public void ReadFile_missing_returns_null()
     {

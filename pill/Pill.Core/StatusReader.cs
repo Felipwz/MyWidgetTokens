@@ -44,8 +44,11 @@ public static class StatusReader
             }
             return new StatusSnapshot(Time(root, "updated_at"), map);
         }
-        catch (JsonException)
+        catch (Exception e) when (e is JsonException or InvalidOperationException or ArgumentException)
         {
+            // JsonException: JSON malformado. InvalidOperationException: escape \uXXXX de surrogate
+            // isolado, que o JsonDocument aceita mas falha ao ler como string. ArgumentException:
+            // string C# com surrogate isolado, que o JsonDocument.Parse recusa ao transcodificar.
             return null;
         }
     }
