@@ -18,8 +18,8 @@ Na primeira execução a pílula se copia para `%LOCALAPPDATA%\MyWidgetTokens\ap
 **Remover:** Sair na bandeja, apague `%LOCALAPPDATA%\MyWidgetTokens` e o atalho `MyWidgetTokens` em `shell:startup` e no Menu Iniciar.
 
 **Diagnóstico** (aparece ao passar o mouse na pílula):
-- "WSL não instalado": o `wsl.exe` não abriu. Instale o WSL.
-- "coletor não iniciou: confira python3 --version (≥ 3.10) no WSL": o coletor saiu logo e não gravou nada. Confira o Python da distro padrão.
+- "WSL não instalado": o `wsl.exe` não abriu (raro no Windows 11, veja o próximo item).
+- "coletor não iniciou: confira se o WSL está instalado e python3 --version (≥ 3.10) na distro padrão": o coletor saiu logo e não gravou nada. No Windows 11 o `wsl.exe` existe mesmo sem o WSL instalado, então este texto também cobre "WSL não instalado". Confira o WSL e o Python da distro padrão (o `/usr/bin/python3`, não o do pyenv/conda).
 - "faça login no Claude Code": rode `claude` dentro do WSL e faça login.
 
 ## Desenvolvimento

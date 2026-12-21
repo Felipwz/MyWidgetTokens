@@ -92,7 +92,7 @@ wsl.exe --cd <%LOCALAPPDATA%>\MyWidgetTokens\collector --exec python3 -B main.py
 | Situação | Texto |
 |---|---|
 | `wsl.exe` não inicia (`Win32Exception`) | "WSL não instalado" |
-| Coletor sai em < 10 s **e** `status.json` não existe | "coletor não iniciou: confira `python3 --version` (≥ 3.10) no WSL" |
+| Coletor sai em < 10 s **e** `status.json` não existe | "coletor não iniciou: confira se o WSL está instalado e `python3 --version` (≥ 3.10) na distro padrão" (texto ampliado após a revisão: no Windows 11 o `wsl.exe` existe sem o WSL instalado, então "WSL não instalado" quase nunca dispara) |
 | Claude não logado | já coberto: "faça login no Claude Code" (`missing_credentials`) |
 
 O diagnóstico substitui o "sem dados ainda (o coletor está rodando?)" enquanto a condição persistir.

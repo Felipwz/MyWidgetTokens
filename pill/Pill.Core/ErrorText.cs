@@ -14,7 +14,7 @@ public static class ErrorText
         (_, "cli_missing") => "comando agy não encontrado",
         (_, "internal") => "erro interno do coletor",
         (_, CollectorFailure.WslMissing) => "WSL não instalado",
-        (_, CollectorFailure.CollectorFailed) => "coletor não iniciou: confira python3 --version (≥ 3.10) no WSL",
+        (_, CollectorFailure.CollectorFailed) => "coletor não iniciou: confira se o WSL está instalado e python3 --version (≥ 3.10) na distro padrão",
         (_, ProviderEvaluator.NoData) => "sem dados ainda (o coletor está rodando?)",
         _ when code.StartsWith("http_", StringComparison.Ordinal) => $"erro HTTP {code[5..]}",
         _ => $"erro: {code}",
