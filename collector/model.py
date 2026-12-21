@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
@@ -51,6 +52,10 @@ def to_utc_iso(value) -> str | None:
     """Normalize an ISO-8601 timestamp to 'YYYY-MM-DDTHH:MM:SSZ'. Empty/None/invalid -> None."""
     if not isinstance(value, str) or not value:
         return None
+    # Python 3.10's fromisoformat rejects a 'Z' suffix and fractions that are
+    # not exactly 3 or 6 digits; normalize both so 3.10 and 3.12 behave alike.
+    value = re.sub(r"[Zz]$", "+00:00", value)
+    value = re.sub(r"(\.\d+)", lambda m: (m.group(1) + "000000")[:7], value, count=1)
     try:
         # Python 3.10's fromisoformat rejects a trailing 'Z' (3.11+ accepts it).
         dt = datetime.fromisoformat(value[:-1] + "+00:00" if value.endswith(("Z", "z")) else value)
@@ -61,6 +66,8 @@ def to_utc_iso(value) -> str | None:
     try:
         utc = dt.astimezone(timezone.utc)
     except OverflowError:  # e.g. year 1 with a positive offset: outside datetime's range in UTC
+        return None
+    if utc.year <= 1970:  # agy sends the Unix epoch (or a zero time) for "no reset"
         return None
     return utc.strftime("%Y-%m-%dT%H:%M:%SZ")
 

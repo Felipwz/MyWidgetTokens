@@ -37,6 +37,13 @@ class IsoTest(unittest.TestCase):
     def test_other_offset_and_fraction_converted(self):
         self.assertEqual(to_utc_iso("2026-12-20T15:30:00.123-03:00"), "2026-12-20T18:30:00Z")
 
+    def test_nanosecond_fraction_with_z(self):
+        self.assertEqual(to_utc_iso("2026-12-22T22:48:26.123456789Z"), "2026-12-22T22:48:26Z")
+
+    def test_epoch_means_no_reset(self):
+        self.assertIsNone(to_utc_iso("1970-01-01T00:00:00Z"))
+        self.assertIsNone(to_utc_iso("0001-01-01T00:00:00Z"))
+
     def test_invalid_values_return_none(self):
         for value in (None, "", "ontem", 5):
             with self.subTest(value=value):
