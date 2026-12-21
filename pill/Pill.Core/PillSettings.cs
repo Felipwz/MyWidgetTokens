@@ -12,8 +12,6 @@ public sealed class PillSettings
     public bool Locked { get; set; }
     public int YellowFrom { get; set; } = 50;
     public int RedAbove { get; set; } = 80;
-    public string Distro { get; set; } = "Ubuntu-24.04";
-    public string CollectorPath { get; set; } = "/home/felipwz/ProjetosPessoais/MyWidgetTokens/collector/main.py";
 
     [JsonIgnore]
     public Thresholds Thresholds => new(YellowFrom, RedAbove);
@@ -97,8 +95,6 @@ public static class SettingsStore
             s.RedAbove = d.RedAbove;
         }
         if (s.Layout is not ("A" or "B" or "C")) s.Layout = d.Layout;
-        if (string.IsNullOrWhiteSpace(s.Distro)) s.Distro = d.Distro;
-        if (string.IsNullOrWhiteSpace(s.CollectorPath)) s.CollectorPath = d.CollectorPath;
         return s;
     }
 }

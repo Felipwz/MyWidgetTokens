@@ -23,8 +23,6 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal("A", s.Layout);
         Assert.False(s.Locked);
         Assert.Equal(new Thresholds(50, 80), s.Thresholds);
-        Assert.Equal("Ubuntu-24.04", s.Distro);
-        Assert.Equal("/home/felipwz/ProjetosPessoais/MyWidgetTokens/collector/main.py", s.CollectorPath);
         Assert.True(File.Exists(FilePath));
     }
 
@@ -107,7 +105,20 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(0.85, s.Opacity);
         Assert.Equal(new Thresholds(50, 80), s.Thresholds);
         Assert.Equal("A", s.Layout);
-        Assert.Equal("Ubuntu-24.04", s.Distro);
-        Assert.Equal("/home/felipwz/ProjetosPessoais/MyWidgetTokens/collector/main.py", s.CollectorPath);
+    }
+
+    [Fact]
+    public void Legacy_distro_and_collector_path_keys_are_ignored_and_dropped_on_save()
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(FilePath, """{"opacity": 0.6, "distro": "Ubuntu-24.04", "collectorPath": "/old/main.py"}""");
+
+        var s = SettingsStore.Load(FilePath);
+        SettingsStore.Save(FilePath, s);
+
+        Assert.Equal(0.6, s.Opacity);
+        var text = File.ReadAllText(FilePath);
+        Assert.DoesNotContain("distro", text);
+        Assert.DoesNotContain("collectorPath", text);
     }
 }

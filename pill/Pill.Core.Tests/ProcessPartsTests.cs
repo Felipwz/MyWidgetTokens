@@ -32,26 +32,24 @@ public class RestartBackoffTests
 public class CollectorCommandTests
 {
     [Fact]
-    public void Builds_wsl_command_with_stdin_eof_flag()
+    public void Runs_main_py_from_collector_dir_on_default_distro()
     {
-        var s = new PillSettings();
-
-        Assert.Equal("wsl.exe", CollectorCommand.FileName);
         Assert.Equal(
-            new[] { "-d", "Ubuntu-24.04", "--exec", "python3",
-                    "/home/felipwz/ProjetosPessoais/MyWidgetTokens/collector/main.py", "--exit-on-stdin-eof" },
-            CollectorCommand.Arguments(s));
+            new[] { "--cd", @"C:\Users\Luiz Felipe\AppData\Local\MyWidgetTokens\collector",
+                    "--exec", "python3", "-B", "main.py", "--exit-on-stdin-eof" },
+            CollectorCommand.Arguments(@"C:\Users\Luiz Felipe\AppData\Local\MyWidgetTokens\collector"));
     }
 
-    [Fact]
-    public void Uses_configured_distro_and_path()
+    [Theory]
+    [InlineData(null, "MWT_STATUS_PATH/p")]
+    [InlineData("", "MWT_STATUS_PATH/p")]
+    [InlineData("USERPROFILE/p", "USERPROFILE/p:MWT_STATUS_PATH/p")]
+    public void Environment_passes_status_path_and_keeps_existing_wslenv(string? existing, string expectedWslEnv)
     {
-        var s = new PillSettings { Distro = "Other", CollectorPath = "/x/main.py" };
+        var env = CollectorCommand.Environment(@"C:\x\status.json", existing);
 
-        var args = CollectorCommand.Arguments(s);
-
-        Assert.Equal("Other", args[1]);
-        Assert.Equal("/x/main.py", args[4]);
+        Assert.Equal(@"C:\x\status.json", env["MWT_STATUS_PATH"]);
+        Assert.Equal(expectedWslEnv, env["WSLENV"]);
     }
 }
 
@@ -72,6 +70,8 @@ public sealed class AppPathsTests : IDisposable
         Assert.Equal(Path.Combine(_root, "status.json"), p.StatusFile);
         Assert.Equal(Path.Combine(_root, "refresh.request"), p.RefreshFile);
         Assert.Equal(Path.Combine(_root, "pill.json"), p.SettingsFile);
+        Assert.Equal(Path.Combine(_root, "app"), p.AppDir);
+        Assert.Equal(Path.Combine(_root, "collector"), p.CollectorDir);
     }
 
     [Fact]
