@@ -388,5 +388,26 @@ class LogGuardTest(unittest.TestCase):
         self.assertEqual(status["providers"]["a"]["error"], "internal")
 
 
+class BuildProvidersTest(unittest.TestCase):
+    def test_antigravity_only_when_agy_found(self):
+        with mock.patch("main.antigravity.find_agy", return_value=None):
+            self.assertEqual([p.name for p in main.build_providers()], ["claude"])
+        with mock.patch("main.antigravity.find_agy", return_value="/usr/bin/agy"):
+            self.assertEqual([p.name for p in main.build_providers()], ["claude", "antigravity"])
+
+
+class StatusPathRequiredTest(unittest.TestCase):
+    def test_missing_env_returns_2_and_writes_nothing(self):
+        env = {k: v for k, v in os.environ.items() if k != "MWT_STATUS_PATH"}
+        with mock.patch.dict(os.environ, env, clear=True), \
+             mock.patch("main.build_providers") as build:
+            self.assertEqual(main.main(["--once"]), 2)
+            build.assert_not_called()
+
+    def test_empty_env_returns_2(self):
+        with mock.patch.dict(os.environ, {"MWT_STATUS_PATH": ""}):
+            self.assertEqual(main.main(["--once"]), 2)
+
+
 if __name__ == "__main__":
     unittest.main()

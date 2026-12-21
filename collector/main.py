@@ -17,12 +17,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
+if sys.version_info < (3, 10):
+    sys.exit("MyWidgetTokens collector needs Python >= 3.10")
+
 from model import ERR_INTERNAL, ProviderResult, epoch_to_iso
 from providers import antigravity, claude
 from schedule import Schedule
 from status_writer import load, merge, write_atomic
 
-DEFAULT_STATUS_PATH = "/mnt/c/Users/lfsouza/AppData/Local/MyWidgetTokens/status.json"
 TICK_S = 5
 
 
@@ -35,10 +37,10 @@ class Provider:
 
 
 def build_providers() -> list[Provider]:
-    return [
-        Provider("claude", claude.fetch, claude.credentials_fingerprint, Schedule()),
-        Provider("antigravity", antigravity.fetch, lambda: None, Schedule()),
-    ]
+    providers = [Provider("claude", claude.fetch, claude.credentials_fingerprint, Schedule())]
+    if antigravity.find_agy():
+        providers.append(Provider("antigravity", antigravity.fetch, lambda: None, Schedule()))
+    return providers
 
 
 def log(message: str) -> None:
@@ -97,7 +99,11 @@ def main(argv: list[str] | None = None) -> int:
                         help="stop when stdin closes (used by the Windows pill)")
     args = parser.parse_args(argv)
 
-    status_path = Path(os.environ.get("MWT_STATUS_PATH", DEFAULT_STATUS_PATH))
+    status_env = os.environ.get("MWT_STATUS_PATH")
+    if not status_env:
+        log("MWT_STATUS_PATH not set")
+        return 2
+    status_path = Path(status_env)
     status_path.parent.mkdir(parents=True, exist_ok=True)
     refresh_path = status_path.with_name("refresh.request")
     providers = build_providers()
