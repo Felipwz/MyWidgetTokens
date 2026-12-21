@@ -3,6 +3,7 @@
 - **Data:** 2026-12-18
 - **Status:** design aprovado em conversa; visual validado com mockup (`docs/design/pill-mockup.html`) em 2026-12-20
 - **Ambiente-alvo:** Windows 11 (usuário `lfsouza`) + WSL2 `Ubuntu-24.04` (usuário `felipwz`)
+  > **Substituído por `2026-12-20-team-install-design.md`:** qualquer usuário Windows e qualquer distro WSL2, com Claude Code logado dentro do WSL e Python ≥ 3.10.
 - **Revisão 2026-12-20 (Plano 2):** .NET 8 → .NET 10 (fim de suporte do 8 em 10/11/2026); coletor ganha `--exit-on-stdin-eof`; pílula com instância única; tooltip em texto simples até o Plano 3; com `status.json` ausente/ilegível e SEM dado anterior o provedor mostra `!` (erro sem dado, código `no_data`), com dado anterior mostra cinza + relógio (defasado).
 
 ## 1. Objetivo
@@ -44,6 +45,8 @@ WSL Ubuntu-24.04                                   Windows 11
 Caminho do contrato:
 - Windows: `C:\Users\lfsouza\AppData\Local\MyWidgetTokens\status.json`
 - WSL: `/mnt/c/Users/lfsouza/AppData/Local/MyWidgetTokens/status.json`
+
+> **Substituído por `2026-12-20-team-install-design.md`:** o usuário não é mais fixo. A pílula passa `%LOCALAPPDATA%\MyWidgetTokens\status.json` ao coletor pela variável `MWT_STATUS_PATH` (via `WSLENV`).
 
 ### Alternativas descartadas
 
@@ -175,6 +178,8 @@ Menu: **Atualizar agora** (cria `refresh.request`), **Opacidade** (60/70/85/100%
 
 ### 5.5 Inicialização do coletor
 
+> **Substituído por `2026-12-20-team-install-design.md` (seção 4.3):** o coletor vem embutido no `.exe`, é extraído para `%LOCALAPPDATA%\MyWidgetTokens\collector\` e iniciado com `wsl.exe --cd <pasta> --exec python3 -B main.py --exit-on-stdin-eof`, na distro padrão. O texto abaixo é o histórico.
+
 A pílula inicia o coletor como processo filho:
 
 ```
@@ -191,6 +196,8 @@ wsl.exe -d Ubuntu-24.04 --exec python3 /home/felipwz/ProjetosPessoais/MyWidgetTo
 - Efeito colateral aceito: mantém a VM do WSL ligada enquanto a pílula roda.
 
 ### 5.6 Configuração
+
+> **Substituído por `2026-12-20-team-install-design.md` (seção 4.4):** `distro` e `collectorPath` saem do `pill.json`; chaves antigas são ignoradas. O texto abaixo é o histórico.
 
 `%LOCALAPPDATA%\MyWidgetTokens\pill.json`: posição (borda direita, topo), opacidade (padrão 0,85), layout (`A`/`B`/`C`, padrão `A`), posição fixa, faixas de cor (50/80), distro e caminho do coletor. Criado com padrões se não existir. Sem tela de configuração (fora de escopo).
 
@@ -238,6 +245,8 @@ docs/superpowers/specs/
 **Manual** (Windows): transparência, arraste e persistência de posição, topmost após clicar na barra de tarefas, esconder em tela cheia, menu da bandeja, reinício do coletor ao matar o processo.
 
 ## 8. Build e execução
+
+> **Substituído por `2026-12-20-team-install-design.md` (seção 4.8):** `pill/publish.sh` só gera `pill/publish/MyWidgetTokens.exe`; a instalação é a primeira execução do `.exe`. O texto abaixo é o histórico.
 
 - WSL: instalar `dotnet-sdk-10.0` (apt).
 - Publicação: `dotnet publish pill/Pill.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true`.
