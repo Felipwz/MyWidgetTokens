@@ -52,7 +52,8 @@ def to_utc_iso(value) -> str | None:
     if not isinstance(value, str) or not value:
         return None
     try:
-        dt = datetime.fromisoformat(value)
+        # Python 3.10's fromisoformat rejects a trailing 'Z' (3.11+ accepts it).
+        dt = datetime.fromisoformat(value[:-1] + "+00:00" if value.endswith(("Z", "z")) else value)
     except ValueError:
         return None
     if dt.tzinfo is None:
