@@ -13,6 +13,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="..\..\collector\**\*.py" Exclude="..\..\collector\tests\**"
+                      LogicalName="collector/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Pill.Core\Pill.Core.csproj" />
   </ItemGroup>
 

@@ -12,15 +12,17 @@ public partial class MainWindow : Window
 {
     readonly AppPaths _paths;
     readonly PillSettings _settings;
+    readonly Func<string?> _collectorFailure;
     readonly DispatcherTimer _readTimer = new() { Interval = TimeSpan.FromSeconds(5) };
     readonly DispatcherTimer _topmostTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     StatusSnapshot? _last;
     string? _tooltip;
 
-    public MainWindow(AppPaths paths, PillSettings settings)
+    public MainWindow(AppPaths paths, PillSettings settings, Func<string?> collectorFailure)
     {
         _paths = paths;
         _settings = settings;
+        _collectorFailure = collectorFailure;
         InitializeComponent();
         ApplyOpacity();
         _readTimer.Tick += (_, _) => Refresh();
@@ -48,7 +50,7 @@ public partial class MainWindow : Window
         bool fresh = snap is not null;
         if (fresh) _last = snap;
         var now = DateTimeOffset.UtcNow;
-        var views = PillPresenter.Build(_last, fresh, now, _settings.Thresholds);
+        var views = PillPresenter.Build(_last, fresh, now, _settings.Thresholds, _collectorFailure());
         Providers.ItemsSource = views.Select(v => new ProviderItem(v)).ToList();
         var text = TooltipText.Build(_last, views, fresh, now, TimeZoneInfo.Local);
         if (text != _tooltip)

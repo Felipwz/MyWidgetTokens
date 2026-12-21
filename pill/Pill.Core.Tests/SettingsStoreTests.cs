@@ -111,7 +111,7 @@ public sealed class SettingsStoreTests : IDisposable
     public void Legacy_distro_and_collector_path_keys_are_ignored_and_dropped_on_save()
     {
         Directory.CreateDirectory(_dir);
-        File.WriteAllText(FilePath, """{"opacity": 0.6, "distro": "Ubuntu-24.04", "collectorPath": "/old/main.py"}""");
+        File.WriteAllText(FilePath, """{"opacity": 0.6, "distro": "Some-Distro", "collectorPath": "/old/main.py"}""");
 
         var s = SettingsStore.Load(FilePath);
         SettingsStore.Save(FilePath, s);

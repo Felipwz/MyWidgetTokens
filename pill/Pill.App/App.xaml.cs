@@ -1,3 +1,5 @@
+using System;
+using System.IO;
 using System.Threading;
 using System.Windows;
 using Pill.Core;
@@ -26,6 +28,13 @@ public partial class App : Application
             Shutdown();
         };
 
+        // First run or update: copy ourselves to %LOCALAPPDATA%\MyWidgetTokens\app, relaunch from there and exit.
+        if (Installer.Run(AppPaths.Default()))
+        {
+            Shutdown();
+            return;
+        }
+
         // One pill = one collector. A second launch exits silently.
         _single = new Mutex(true, @"Local\MyWidgetTokens.Pill", out _ownsMutex);
         if (!_ownsMutex)
@@ -35,9 +44,18 @@ public partial class App : Application
         }
 
         var paths = AppPaths.Default();
+        try
+        {
+            // Always overwrite: collector and pill stay the same version.
+            CollectorFiles.Extract(typeof(App).Assembly, paths.CollectorDir);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The collector will then fail to start and the pill shows "coletor não iniciou".
+        }
         var settings = SettingsStore.Load(paths.SettingsFile);
-        var window = new MainWindow(paths, settings);
-        _collector = new CollectorHost(settings, Dispatcher);
+        var window = new MainWindow(paths, settings, () => _collector?.Failure);
+        _collector = new CollectorHost(paths, Dispatcher);
         _tray = new TrayIcon(settings,
             refresh: () => paths.RequestRefresh(),
             setOpacity: value =>
