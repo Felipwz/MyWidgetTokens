@@ -1,6 +1,5 @@
 using System;
 using System.Drawing;
-using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 using Pill.Core;
 
@@ -42,7 +41,7 @@ sealed class TrayIcon : IDisposable
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Sair", null, (_, _) => exit());
 
-        _image = DrawIcon();
+        _image = LoadIcon();
         _icon = new NotifyIcon
         {
             Icon = _image,
@@ -52,20 +51,12 @@ sealed class TrayIcon : IDisposable
         };
     }
 
-    /// <summary>Dark circle with a green dot, drawn at runtime (no binary asset in the repo).</summary>
-    static Icon DrawIcon()
+    /// <summary>Loads the capsule icon embedded in the exe; the tray picks the best size for the DPI.</summary>
+    static Icon LoadIcon()
     {
-        using var bitmap = new Bitmap(32, 32);
-        using (var g = Graphics.FromImage(bitmap))
-        {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.Clear(Color.Transparent);
-            using var background = new SolidBrush(Color.FromArgb(32, 32, 32));
-            g.FillEllipse(background, 1, 1, 30, 30);
-            using var dot = new SolidBrush(Color.FromArgb(0x4A, 0xDE, 0x80));
-            g.FillEllipse(dot, 10, 10, 12, 12);
-        }
-        return Icon.FromHandle(bitmap.GetHicon());
+        using var stream = typeof(TrayIcon).Assembly.GetManifestResourceStream("capsula.ico")
+            ?? throw new InvalidOperationException("capsula.ico resource missing");
+        return new Icon(stream);
     }
 
     public void Dispose()

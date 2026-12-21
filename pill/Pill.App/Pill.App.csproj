@@ -10,7 +10,12 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>Pill.App</RootNamespace>
     <AssemblyName>MyWidgetTokens</AssemblyName>
+    <ApplicationIcon>Assets\capsula.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\capsula.ico" LogicalName="capsula.ico" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Pill.Core\Pill.Core.csproj" />
