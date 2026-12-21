@@ -15,6 +15,8 @@ public class ErrorTextTests
     [InlineData("claude", "schema", "resposta em formato inesperado")]
     [InlineData("antigravity", "cli_missing", "comando agy não encontrado")]
     [InlineData("claude", "internal", "erro interno do coletor")]
+    [InlineData("claude", "wsl_missing", "WSL não instalado")]
+    [InlineData("claude", "collector_failed", "coletor não iniciou: confira python3 --version (≥ 3.10) no WSL")]
     [InlineData("claude", "no_data", "sem dados ainda (o coletor está rodando?)")]
     [InlineData("claude", "http_503", "erro HTTP 503")]
     [InlineData("claude", "weird", "erro: weird")]

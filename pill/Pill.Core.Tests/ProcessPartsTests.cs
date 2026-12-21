@@ -29,6 +29,19 @@ public class RestartBackoffTests
     }
 }
 
+public class CollectorFailureTests
+{
+    [Theory]
+    [InlineData(3, false, "collector_failed")]
+    [InlineData(3, true, null)]
+    [InlineData(30, false, null)]
+    [InlineData(30, true, null)]
+    public void Quick_exit_without_status_file_is_a_failure(int seconds, bool statusExists, string? expected)
+    {
+        Assert.Equal(expected, CollectorFailure.AfterExit(TimeSpan.FromSeconds(seconds), statusExists));
+    }
+}
+
 public class CollectorCommandTests
 {
     [Fact]
